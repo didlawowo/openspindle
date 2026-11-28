@@ -37,3 +37,12 @@ export const probe3dBedZ = (machineZ: number, atSetter: number) =>
 /** The machine Z at which the 3D probe's ball is at bed Z `z`, once it met the setter at `atSetter`. */
 export const probe3dMachineZ = (z: number, atSetter: number) =>
   z - PROBE_3D_SETTER_TOP + atSetter
+
+/**
+ * The machine Z at which tool `tool`, which met the setter at `atSetter`, meets what the wired
+ * probe meets at machine Z `met`: the same for every tool but the 3D probe (T9999), which meets
+ * the setter higher on its ball than a cutter does and so meets the bed as its own setter top
+ * places it. The Z1 simulator's probing.
+ */
+export const toolMeetsZ = (tool: number, met: number, atSetter: number) =>
+  tool === 9999 ? probe3dMachineZ(tipBedZ(met), atSetter) : met

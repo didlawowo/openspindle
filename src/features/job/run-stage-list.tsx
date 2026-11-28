@@ -30,7 +30,6 @@ import {
 import type { OriginParams } from "@/domain/probing/tasks/origin/params"
 import {
   foundPosition,
-  measuredHeight,
   originResult,
 } from "@/domain/probing/tasks/origin/result"
 import { placementHeight } from "@/domain/probing/placement"
@@ -51,6 +50,7 @@ import type {
   JobState,
 } from "@/machine/contract"
 import type { Tool } from "@/domain/tools/tool"
+import type { Plate } from "@/domain/plate/plate"
 import { cn } from "@/lib/utils"
 import {
   HeightMapFacts,
@@ -72,7 +72,7 @@ import { RunChecklistCard } from "./run-checklist-card"
 import { SaveAsAnchor } from "./save-as-anchor"
 import type { RunChecklist } from "./run-checklist"
 import { useReadAnchorsFix } from "@/features/prepare/quick-fix"
-import { runStages, stageAtSensor } from "./run-stages"
+import { runStages, stageHeight } from "./run-stages"
 import type { OperationStage, StageStatus } from "./run-stages"
 import { StageCard } from "./stage-card"
 import { ToolChangePrompt } from "./tool-change-prompt"
@@ -355,12 +355,12 @@ function Height({ z }: { z: number }) {
  * Where a 3D probing routine set the work origin, from the contacts it reported, and once it is
  * done the machine X and Y it found, to keep as an anchor.
  */
-function probe3dFacts(
+export function probe3dFacts(
   params: OriginParams,
   ball: number,
   { contacts }: ContactsMeasurement,
-  status: StageStatus,
-  height: (top: number | null) => number | null,
+  stage: OperationStage,
+  plate: Plate,
   t: JobT
 ): {
   description: ReactNode
@@ -368,6 +368,7 @@ function probe3dFacts(
   found: readonly [number, number] | null
 } {
   const result = originResult(params, ball, contacts)
+  const { status } = stage
   const found = status === "done" ? foundPosition(result) : null
   const set = (["X", "Y"] as const).flatMap((axis, index) => {
     const value = result.origin[index]
@@ -376,7 +377,7 @@ function probe3dFacts(
   const facts: Fact[] = []
   if (result.top !== null)
     facts.push({ label: t("facts.top"), value: <Height z={result.top} /> })
-  const stockHeight = height(result.top)
+  const stockHeight = stageHeight(stage, plate, result.top)
   if (stockHeight !== null)
     facts.push({
       label: t("facts.stockHeight"),
@@ -465,15 +466,12 @@ function operationResults(
     source.task === "origin" &&
     ball !== null
   ) {
-    const atSensor = stageAtSensor(stage, source.probe)
-    const routineTop = kitForPlate(subject.plate).probing?.routineTop
-    const rest = subject.plate.setup.stockAnchor[2]
     const probed = probe3dFacts(
       source.params,
       ball,
       contacts,
-      status,
-      (top) => measuredHeight(routineTop, top, atSensor, rest),
+      stage,
+      subject.plate,
       t
     )
     description = probed.description

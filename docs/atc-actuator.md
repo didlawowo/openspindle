@@ -1,6 +1,6 @@
 # ATC actuator
 
-The Makera Z1's automatic tool changer (ATC) needs something to press the collet lever. An ESP32 drives a TB6600 and a stepper motor that turns the lever through a GT2 pulley drive (about 1:4), homes on a limit switch and obeys line-based commands. Its firmware, its network bridge and a bench tool live in `tools/atc-actuator/`; this page is the contract OpenSpindle follows.
+The Makera Z1's automatic tool changer (ATC) needs something to press the collet lever. An ESP32 drives a TB6600 and a stepper motor that turns the lever through a pulley drive (GT2, about 1:4 planned), homes on a limit switch and obeys line-based commands. Its firmware, its network bridge and a bench tool live in `tools/atc-actuator/`; this page is the contract OpenSpindle follows.
 
 ## Vocabulary
 
@@ -34,8 +34,10 @@ The ESP32 can be plugged into a Raspberry Pi running `tools/atc-actuator/bridge/
 
 - One client at a time. A client arriving while the previous one's departure is handled waits up to 1.5 s; after that it gets `ERR - BRIDGE_BUSY` and is disconnected.
 - `BRIDGE RESET`, alone on its line without an id, reboots the ESP32 through EN; the line is not sent to the board, which answers with `HELLO`.
-- When the client goes away (closed, reset, or silent past a TCP keepalive of a few seconds), the bridge asks the board for its state and sends `STOP` only if it is moving. At rest it does nothing: an open collet stays open.
-- The id `999999999` is reserved for the bridge's own question; its replies are not forwarded.
+- When the client goes away (closed, reset, or silent past a TCP keepalive of about 3 s), and when the bridge's service stops, the bridge asks the board for its state and sends `STOP` only if it is moving. At rest it does nothing: an open collet stays open.
+- A client that vanishes without closing its connection (computer asleep, Wi-Fi lost) is only noticed after about 3 s, and a move lasts about 1 to 3 s: such a move usually ends before the bridge can stop it. The firmware's own checks still apply to it. A closed or reset connection is noticed at once.
+- The id `999999999` is reserved for the bridge's own commands: their replies are not forwarded, and a client line using it gets `ERR 999999999 BAD_ARGUMENT`.
+- While the serial port is lost, a client line gets `ERR - SERIAL_UNAVAILABLE`; a client line longer than 256 characters gets `ERR - LINE_TOO_LONG` and is dropped up to its newline.
 
 ## Commands
 

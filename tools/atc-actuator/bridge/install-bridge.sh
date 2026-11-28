@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Installs the ATC actuator bridge on the Raspberry Pi as the systemd service atc-bridge,
-# for the user who runs it. Run it on the Pi, from the folder holding atc-bridge.py and
-# atc-bridge.service.
+# for the user who runs it. Run it on the Pi, from a folder holding atc-bridge.py and
+# atc-bridge.service (task atc:bridge:install copies them to ~/atc-actuator/incoming).
+# The files the service runs, in ~/atc-actuator, change only on a real install.
 # Usage: ./install-bridge.sh [--dry-run] [--force]
 #   --dry-run  prints what would be done, changing nothing
 #   --force    restarts the bridge even while a client is connected
-set -euo pipefail
+set -Eeuo pipefail
 
 if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
   GREEN=$'\e[32m'; RED=$'\e[31m'; YELLOW=$'\e[33m'; CYAN=$'\e[36m'; RESET=$'\e[0m'
@@ -44,6 +45,9 @@ for f in atc-bridge.py atc-bridge.service; do
 done
 command -v python3 >/dev/null || fail "python3 not found"
 id -nG "$USER_NAME" | grep -qw dialout || warn "$USER_NAME is not in the dialout group: the serial port will be refused"
+if ! systemctl is-active --quiet "$UNIT" && ss -Hltn "( sport = :$PORT )" | grep -q .; then
+  fail "port $PORT is already in use by another program; stop it first"
+fi
 if systemctl is-active --quiet "$UNIT" && ss -Htn state established "( sport = :$PORT )" | grep -q .; then
   [[ $FORCE -eq 1 ]] || fail "a client is connected to the bridge; restarting would cut it without STOP (use --force)"
   warn "a client is connected; restarting anyway (--force)"

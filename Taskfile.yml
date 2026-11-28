@@ -95,7 +95,7 @@ tasks:
     requires:
       vars: [PI]
     cmds:
-      - ssh {{.PI}} 'mkdir -p ~/atc-actuator'
-      - scp atc-bridge.py atc-bridge.service install-bridge.sh {{.PI}}:atc-actuator/
-      - ssh -t {{.PI}} '~/atc-actuator/install-bridge.sh {{.CLI_ARGS}}'
+      - ssh {{.PI}} 'mkdir -p ~/atc-actuator/incoming'
+      - scp atc-bridge.py atc-bridge.service install-bridge.sh {{.PI}}:atc-actuator/incoming/
+      - ssh -t {{.PI}} '~/atc-actuator/incoming/install-bridge.sh {{.CLI_ARGS}}'
 

@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import signal
 import socket
 import sys
 import threading
@@ -54,11 +55,12 @@ def log(prefix: str, message: str) -> None:
 def keepalive(conn: socket.socket) -> None:
     """Detects a client that vanished without closing (sleep, Wi-Fi lost) within seconds."""
     conn.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
-    for name, value in (("TCP_KEEPIDLE", 2), ("TCP_KEEPINTVL", 1), ("TCP_KEEPCNT", 3)):
+    # About 3 s: a move can end before it is noticed (docs/atc-actuator.md).
+    for name, value in (("TCP_KEEPIDLE", 1), ("TCP_KEEPINTVL", 1), ("TCP_KEEPCNT", 2)):
         if hasattr(socket, name):
             conn.setsockopt(socket.IPPROTO_TCP, getattr(socket, name), value)
     if hasattr(socket, "TCP_USER_TIMEOUT"):
-        conn.setsockopt(socket.IPPROTO_TCP, getattr(socket, "TCP_USER_TIMEOUT"), 5000)
+        conn.setsockopt(socket.IPPROTO_TCP, getattr(socket, "TCP_USER_TIMEOUT"), 3000)
     conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
     conn.settimeout(SEND_TIMEOUT_S)
 
@@ -72,8 +74,10 @@ class Bridge:
         # so a new client cannot start a move the departure check would then stop.
         self.slot = threading.Lock()
         self.client: socket.socket | None = None
-        self.status_reply: str | None = None
-        self.status_event = threading.Event()
+        self.stopping = False  # set on SIGTERM: shutdown() handles the departure itself
+        self.reply_verb = ""  # verb the bridge waits for under BRIDGE_ID
+        self.reply_line: str | None = None
+        self.reply_event = threading.Event()
 
     # ------------------------------------------------------------ serial
 
@@ -99,17 +103,23 @@ class Bridge:
                 log("ERROR", f"cannot write to the serial port: {exc}")
                 return False
 
-    def reset_board(self) -> None:
-        ser = self.ser
-        if ser is None:
-            log("ERROR", "reset requested but the serial port is not open")
-            return
-        log("OK", "ESP32 reboot requested by the client")
-        # The board pulls EN low only with RTS active and DTR idle; Linux raises both on open.
-        ser.dtr = False
-        ser.rts = True
-        time.sleep(0.1)
-        ser.rts = False
+    def reset_board(self) -> bool:
+        with self.write_lock:
+            ser = self.ser
+            if ser is None:
+                log("ERROR", "reset requested but the serial port is not open")
+                return False
+            log("OK", "ESP32 reboot requested by the client")
+            try:
+                # The board pulls EN low only with RTS active and DTR idle; Linux raises both on open.
+                ser.dtr = False
+                ser.rts = True
+                time.sleep(0.1)
+                ser.rts = False
+                return True
+            except (serial.SerialException, OSError) as exc:
+                log("ERROR", f"cannot reset the board: {exc}")
+                return False
 
     def serial_reader(self) -> None:
         """Reads the board continuously and relays each line to the client, if any."""
@@ -144,9 +154,10 @@ class Bridge:
         line = raw.decode("utf-8", errors="replace").strip()
         parts = line.split()
         if len(parts) >= 3 and parts[1] == BRIDGE_ID:
-            # Answer to the bridge's own question: kept from the client.
-            self.status_reply = line
-            self.status_event.set()
+            # Answer to the bridge's own command: kept from the client.
+            if parts[0] == "DONE" and parts[2] == self.reply_verb:
+                self.reply_line = line
+                self.reply_event.set()
             return
         self.send_client(raw + b"\n")
 
@@ -165,26 +176,47 @@ class Bridge:
             except OSError:
                 pass
 
+    def ask(self, verb: str) -> str | None:
+        """Sends a command under the reserved id and waits for its DONE."""
+        self.reply_event.clear()
+        self.reply_line = None
+        self.reply_verb = verb
+        if not self.write_serial(f"{BRIDGE_ID} {verb}\n".encode()):
+            return None
+        if not self.reply_event.wait(STATUS_WAIT_S):
+            return None
+        return self.reply_line
+
     def stop_if_moving(self, who: str) -> None:
-        self.status_event.clear()
-        self.status_reply = None
-        if not self.write_serial(f"{BRIDGE_ID} STATUS\n".encode()):
-            log("ERROR", f"{who} left; cannot ask the board its state, serial port unavailable")
-            return
-        if not self.status_event.wait(STATUS_WAIT_S):
+        status = self.ask("STATUS")
+        if status is None:
             log("ERROR", f"{who} left; the board did not answer STATUS, no STOP sent")
             return
-        reply = self.status_reply or ""
-        if not any(state in reply for state in MOVING_STATES):
+        if not any(state in status for state in MOVING_STATES):
             log("OK", f"{who} left; actuator idle")
             return
-        if self.write_serial(b"STOP\n"):
+        # Waiting for STOP's own reply also drops the stopped command's ERR before the
+        # next client is let in, so it cannot take it for one of its own.
+        if self.ask("STOP") is not None:
             log("WARN", f"{who} left during a move: STOP sent")
         else:
-            log("ERROR", f"{who} left during a move and STOP could not be sent")
+            log("ERROR", f"{who} left during a move and STOP was not confirmed")
+
+    def on_client_line(self, raw: bytes) -> None:
+        text = raw.strip()
+        if text == b"BRIDGE RESET":
+            if not self.reset_board():
+                self.send_client(b"ERR - SERIAL_UNAVAILABLE\n")
+            return
+        if text.split(b" ", 1)[0] == BRIDGE_ID.encode():
+            self.send_client(f"ERR {BRIDGE_ID} BAD_ARGUMENT reserved id\n".encode())
+            return
+        if not self.write_serial(raw + b"\n"):
+            self.send_client(b"ERR - SERIAL_UNAVAILABLE\n")
 
     def serve_client(self, conn: socket.socket, who: str) -> None:
         buffer = b""
+        overflow = False  # dropping a line too long, up to its newline
         try:
             while True:
                 try:
@@ -196,12 +228,15 @@ class Bridge:
                 buffer += chunk
                 while b"\n" in buffer:
                     raw, buffer = buffer.split(b"\n", 1)
-                    if raw.strip() == b"BRIDGE RESET":
-                        self.reset_board()
+                    if overflow:
+                        overflow = False
                         continue
-                    self.write_serial(raw + b"\n")
+                    self.on_client_line(raw)
                 if len(buffer) > LINE_MAX:
-                    log("WARN", f"{who} sent a line too long, dropped")
+                    if not overflow:
+                        log("WARN", f"{who} sent a line too long, dropped")
+                        self.send_client(b"ERR - LINE_TOO_LONG\n")
+                    overflow = True
                     buffer = b""
         except OSError:
             pass
@@ -211,8 +246,11 @@ class Bridge:
                 conn.close()
             except OSError:
                 pass
-            self.stop_if_moving(who)
-            self.slot.release()
+            try:
+                if not self.stopping:
+                    self.stop_if_moving(who)
+            finally:
+                self.slot.release()
 
     def accept_one(self, conn: socket.socket, addr: tuple[str, int]) -> None:
         who = f"client {addr[0]}:{addr[1]}"
@@ -234,14 +272,37 @@ class Bridge:
             return
         self.client = conn
         log("OK", f"{who} connected to the actuator")
-        threading.Thread(target=self.serve_client, args=(conn, who), daemon=True).start()
+        try:
+            threading.Thread(target=self.serve_client, args=(conn, who), daemon=True).start()
+        except RuntimeError as exc:
+            log("ERROR", f"cannot serve {who}: {exc}")
+            self.client = None
+            conn.close()
+            self.slot.release()
+
+    def shutdown(self) -> None:
+        """Service stop: a connected client is handled as if it had left."""
+        self.stopping = True
+        client = self.client
+        if client is None:
+            return
+        self.client = None
+        try:
+            client.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+        self.stop_if_moving("client (bridge stopping)")
 
     def serve(self, host: str, port: int) -> None:
         self.open_serial()
         threading.Thread(target=self.serial_reader, daemon=True).start()
         server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        server.bind((host, port))
+        try:
+            server.bind((host, port))
+        except OSError as exc:
+            log("ERROR", f"cannot listen on {host}:{port}: {exc} (another bridge running?)")
+            sys.exit(1)
         server.listen(4)
         log("OK", f"bridge listening on {host}:{port}")
         while True:
@@ -267,7 +328,16 @@ def main() -> int:
         print(f"{'OK' if found else 'WARN'}: serial port {args.serial} {'present' if found else 'missing'}")
         print(f"OK: would listen on {args.host}:{args.port}")
         return 0
-    Bridge(args.serial).serve(args.host, args.port)
+    bridge = Bridge(args.serial)
+
+    def on_term(signum: int, _frame: object) -> None:
+        log("OK", f"signal {signum}: stopping the bridge")
+        bridge.shutdown()
+        sys.exit(0)
+
+    signal.signal(signal.SIGTERM, on_term)
+    signal.signal(signal.SIGINT, on_term)
+    bridge.serve(args.host, args.port)
     return 0
 
 

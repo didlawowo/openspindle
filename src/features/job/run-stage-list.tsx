@@ -50,6 +50,7 @@ import type {
   JobState,
 } from "@/machine/contract"
 import type { Tool } from "@/domain/tools/tool"
+import type { Plate } from "@/domain/plate/plate"
 import { cn } from "@/lib/utils"
 import {
   HeightMapFacts,
@@ -354,12 +355,12 @@ function Height({ z }: { z: number }) {
  * Where a 3D probing routine set the work origin, from the contacts it reported, and once it is
  * done the machine X and Y it found, to keep as an anchor.
  */
-function probe3dFacts(
+export function probe3dFacts(
   params: OriginParams,
   ball: number,
   { contacts }: ContactsMeasurement,
-  status: StageStatus,
-  height: (top: number | null) => number | null,
+  stage: OperationStage,
+  plate: Plate,
   t: JobT
 ): {
   description: ReactNode
@@ -367,6 +368,7 @@ function probe3dFacts(
   found: readonly [number, number] | null
 } {
   const result = originResult(params, ball, contacts)
+  const { status } = stage
   const found = status === "done" ? foundPosition(result) : null
   const set = (["X", "Y"] as const).flatMap((axis, index) => {
     const value = result.origin[index]
@@ -375,7 +377,7 @@ function probe3dFacts(
   const facts: Fact[] = []
   if (result.top !== null)
     facts.push({ label: t("facts.top"), value: <Height z={result.top} /> })
-  const stockHeight = height(result.top)
+  const stockHeight = stageHeight(stage, plate, result.top)
   if (stockHeight !== null)
     facts.push({
       label: t("facts.stockHeight"),
@@ -468,8 +470,8 @@ function operationResults(
       source.params,
       ball,
       contacts,
-      status,
-      (top) => stageHeight(stage, subject.plate, top),
+      stage,
+      subject.plate,
       t
     )
     description = probed.description

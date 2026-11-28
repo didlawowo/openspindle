@@ -1,5 +1,8 @@
 import type { OperationSpan } from "@/domain/compile/compile"
 import type { Operation } from "@/domain/operations/operation"
+import { kitForPlate } from "@/domain/fixtures/catalog"
+import type { Plate } from "@/domain/plate/plate"
+import { measuredHeight } from "@/domain/probing/tasks/origin/result"
 import type {
   ContactsMeasurement,
   GridMeasurement,
@@ -253,4 +256,32 @@ export function runStages(
       }
     }
   }
+}
+
+/** The machine Z the probe numbered `probe` met the tool sensor at in the stage; null without one. */
+export function stageAtSensor(
+  stage: OperationStage,
+  probe: number
+): number | null {
+  const measured = stage.tools.filter((tool) => tool.tool === probe).at(-1)
+  return measured ? measured.machine[2] : null
+}
+
+/**
+ * The stock's thickness a probing stage measured from the top it touched at machine Z `top`,
+ * above what the plate's stock rests on (`measuredHeight`); null without a probing operation.
+ */
+export function stageHeight(
+  stage: OperationStage,
+  plate: Plate,
+  top: number | null
+): number | null {
+  const { source } = stage.operation
+  if (source.kind !== "probing") return null
+  return measuredHeight(
+    kitForPlate(plate).probing?.routineTop,
+    top,
+    stageAtSensor(stage, source.probe),
+    plate.setup.stockAnchor[2]
+  )
 }

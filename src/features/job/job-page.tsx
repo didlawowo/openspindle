@@ -37,6 +37,7 @@ import { JobToolbar } from "./job-toolbar"
 import { followTarget, jobSubject } from "./job-view"
 import type { JobSubject, JobView } from "./job-view"
 import { JobViewer } from "./job-viewer"
+import { useProbedStock } from "./use-probed-stock"
 import { preparedProgram, useCompiledProgramCheck } from "./program-check"
 import { RunStageList } from "./run-stage-list"
 import type { ProgramCheck } from "./program-check"
@@ -61,6 +62,7 @@ function JobPanel({
   const { t } = useTranslation("job")
   const actions = useJobActions()
   const runJob = useRunJob()
+  useProbedStock(view, subject)
   const library = useWorkspace((state) => state.tools)
   const checklist = useRunChecklist(
     subject?.plate ?? null,

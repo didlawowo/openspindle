@@ -90,6 +90,8 @@ export const frJob: UiResources["job"] = {
     foundThere: "définies là, en machine",
     foundAnd: "et",
     foundOnTop: "sur le dessus touché",
+    stockPlaced: "La matière de la plaque est posée sur le coin palpé.",
+    stockNotPlaced: "La matière n’a pas pu être posée sur le coin palpé.",
   },
   facts: {
     top: "Dessus",
@@ -97,6 +99,7 @@ export const frJob: UiResources["job"] = {
     boss: "Bossage",
     contacts: "Contacts",
     stockTop: "Dessus de la matière",
+    stockHeight: "Épaisseur mesurée",
     grid: "Grille",
     measured: "Mesurés",
     range: "Écart",

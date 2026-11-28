@@ -86,6 +86,8 @@ export const enJob = {
     foundThere: "there, at machine",
     foundAnd: "and",
     foundOnTop: "on the top it touched",
+    stockPlaced: "The plate's stock is set on the probed corner.",
+    stockNotPlaced: "The stock could not be set on the probed corner.",
   },
   facts: {
     top: "Top",
@@ -93,6 +95,7 @@ export const enJob = {
     boss: "Boss",
     contacts: "Contacts",
     stockTop: "Stock top",
+    stockHeight: "Measured thickness",
     grid: "Grid",
     measured: "Measured",
     range: "Range",

@@ -61,7 +61,11 @@ const plate = (deviceId: string | null = null): Plate =>
     id: "plate",
     tools: [{ number: 9999, toolId: "probe" }],
     setup: {
-      ...createPlateSetup({ stock: null, stockSource: "unspecified", deviceId }),
+      ...createPlateSetup({
+        stock: null,
+        stockSource: "unspecified",
+        deviceId,
+      }),
       stockAnchor: [40, 60, 0],
     },
   }) as unknown as Plate
@@ -74,7 +78,12 @@ const subject = (withBall = true): JobSubject =>
 
 describe("probedCorners", () => {
   test("a done Outside corner gives its corner, where it is and the thickness", () => {
-    const [found] = probedCorners("job", [stage("corner")], subject(), new Set())
+    const [found] = probedCorners(
+      "job",
+      [stage("corner")],
+      subject(),
+      new Set()
+    )
     expect(found.key).toBe("job:corner")
     expect(found.plateId).toBe("plate")
     expect(found.deviceId).toBeNull()
@@ -93,7 +102,9 @@ describe("probedCorners", () => {
     expect(
       probedCorners("job", stages, subject(), new Set()).map((item) => item.key)
     ).toEqual(["job:done"])
-    expect(probedCorners("job", stages, subject(), new Set(["job:done"]))).toEqual([])
+    expect(
+      probedCorners("job", stages, subject(), new Set(["job:done"]))
+    ).toEqual([])
     expect(probedCorners("job", stages, subject(false), new Set())).toEqual([])
   })
 })

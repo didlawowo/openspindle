@@ -36,7 +36,9 @@ describe("withProbedStock", () => {
   })
 
   test("a front-right corner puts the stock one width to its left", () => {
-    const after = placed(withProbedStock(setup(), "front-right", [160, 20], null))
+    const after = placed(
+      withProbedStock(setup(), "front-right", [160, 20], null)
+    )
     expect(after.stockAnchor).toEqual([10, 20, 0])
   })
 
@@ -46,9 +48,15 @@ describe("withProbedStock", () => {
   })
 
   test("without a thickness, or one at or under what it rests on, the stock keeps its height", () => {
-    expect(placed(withProbedStock(setup(), "front-left", [1, 2], null)).stock?.height).toBe(4)
-    expect(placed(withProbedStock(setup(), "front-left", [1, 2], 0)).stock?.height).toBe(4)
-    expect(placed(withProbedStock(setup(), "front-left", [1, 2], -1)).stockAnchor).toEqual([1, 2, 0])
+    expect(
+      placed(withProbedStock(setup(), "front-left", [1, 2], null)).stock?.height
+    ).toBe(4)
+    expect(
+      placed(withProbedStock(setup(), "front-left", [1, 2], 0)).stock?.height
+    ).toBe(4)
+    expect(
+      placed(withProbedStock(setup(), "front-left", [1, 2], -1)).stockAnchor
+    ).toEqual([1, 2, 0])
   })
 
   test("a plate without stock has nothing to place", () => {

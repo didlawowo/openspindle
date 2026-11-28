@@ -53,3 +53,49 @@ tasks:
       - task: typecheck
       - task: test
       - task: build
+
+  atc:build:
+    desc: Compile the ATC actuator firmware (tools/atc-actuator)
+    dir: tools/atc-actuator/firmware
+    cmds: ['pio run']
+
+  atc:flash:
+    desc: Flash the ATC actuator firmware to the ESP32 plugged into this computer
+    dir: tools/atc-actuator/firmware
+    vars:
+      PORT: '{{.PORT | default "/dev/cu.usbserial-0001"}}'
+    cmds: ['pio run -t upload --upload-port {{.PORT}}']
+
+  atc:check:
+    desc: Check the ATC actuator board, motor unplugged (task atc:check -- --motor-unplugged)
+    dir: tools/atc-actuator
+    vars:
+      PORT: '{{.PORT | default "/dev/cu.usbserial-0001"}}'
+    cmds: ['uv run atc.py --port {{.PORT}} check {{.CLI_ARGS}}']
+
+  atc:console:
+    desc: Interactive console of the ATC actuator protocol
+    dir: tools/atc-actuator
+    vars:
+      PORT: '{{.PORT | default "/dev/cu.usbserial-0001"}}'
+    cmds: ['uv run atc.py --port {{.PORT}} console']
+
+  atc:cmd:
+    desc: Send one command to the ATC actuator (CMD="STATUS")
+    dir: tools/atc-actuator
+    requires:
+      vars: [CMD]
+    vars:
+      PORT: '{{.PORT | default "/dev/cu.usbserial-0001"}}'
+    cmds: ['uv run atc.py --port {{.PORT}} send {{.CMD}}']
+
+  atc:bridge:install:
+    desc: Copy and install the ATC actuator bridge on the Raspberry Pi (PI=user@host, -- --dry-run)
+    dir: tools/atc-actuator/bridge
+    requires:
+      vars: [PI]
+    cmds:
+      - ssh {{.PI}} 'mkdir -p ~/atc-actuator'
+      - scp atc-bridge.py atc-bridge.service install-bridge.sh {{.PI}}:atc-actuator/
+      - ssh -t {{.PI}} '~/atc-actuator/install-bridge.sh {{.CLI_ARGS}}'
+

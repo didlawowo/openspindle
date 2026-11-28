@@ -93,6 +93,7 @@ export const enJob = {
     boss: "Boss",
     contacts: "Contacts",
     stockTop: "Stock top",
+    stockHeight: "Measured thickness",
     grid: "Grid",
     measured: "Measured",
     range: "Range",

@@ -97,6 +97,7 @@ export const frJob: UiResources["job"] = {
     boss: "Bossage",
     contacts: "Contacts",
     stockTop: "Dessus de la matière",
+    stockHeight: "Épaisseur mesurée",
     grid: "Grille",
     measured: "Mesurés",
     range: "Écart",

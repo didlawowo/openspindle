@@ -818,6 +818,7 @@ exports[`translation resources > the English resources match their recorded text
       "pocket": "Pocket",
       "range": "Range",
       "stockTop": "Stock top",
+      "stockHeight": "Measured thickness",
       "top": "Top",
     },
     "faults": {
@@ -3074,6 +3075,7 @@ exports[`translation resources > the French resources match their recorded text 
       "pocket": "Poche",
       "range": "Écart",
       "stockTop": "Dessus de la matière",
+      "stockHeight": "Épaisseur mesurée",
       "top": "Dessus",
     },
     "faults": {

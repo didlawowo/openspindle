@@ -30,6 +30,7 @@ import {
 import type { OriginParams } from "@/domain/probing/tasks/origin/params"
 import {
   foundPosition,
+  measuredHeight,
   originResult,
 } from "@/domain/probing/tasks/origin/result"
 import { placementHeight } from "@/domain/probing/placement"
@@ -359,6 +360,7 @@ function probe3dFacts(
   ball: number,
   { contacts }: ContactsMeasurement,
   status: StageStatus,
+  height: (top: number | null) => number | null,
   t: JobT
 ): {
   description: ReactNode
@@ -374,6 +376,12 @@ function probe3dFacts(
   const facts: Fact[] = []
   if (result.top !== null)
     facts.push({ label: t("facts.top"), value: <Height z={result.top} /> })
+  const stockHeight = height(result.top)
+  if (stockHeight !== null)
+    facts.push({
+      label: t("facts.stockHeight"),
+      value: `${mm(stockHeight)} mm`,
+    })
   const size = result.size.filter((value) => value !== null)
   if (size.length)
     facts.push({
@@ -457,7 +465,20 @@ function operationResults(
     source.task === "origin" &&
     ball !== null
   ) {
-    const probed = probe3dFacts(source.params, ball, contacts, status, t)
+    // The probe's length, as the machine measured it at the tool sensor on changing to it here.
+    const atSensor =
+      [...stage.tools].reverse().find((tool) => tool.tool === source.probe)
+        ?.machine[2] ?? null
+    const routineTop = kitForPlate(subject.plate).probing?.routineTop
+    const rest = subject.plate.setup.stockAnchor[2]
+    const probed = probe3dFacts(
+      source.params,
+      ball,
+      contacts,
+      status,
+      (top) => measuredHeight(routineTop, top, atSensor, rest),
+      t
+    )
     description = probed.description
     facts.push(...probed.facts)
     found = probed.found

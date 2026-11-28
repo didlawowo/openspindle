@@ -2,7 +2,11 @@ import {
   Z1_DEFAULT_LIMITS,
   readZ1MotionLimits,
 } from "../../src/domain/fixtures/makera-z1/motion.ts"
-import { SETTER_RADIUS } from "../../src/domain/fixtures/makera-z1/tool-setter.ts"
+import {
+  SETTER_RADIUS,
+  probe3dMachineZ,
+  tipBedZ,
+} from "../../src/domain/fixtures/makera-z1/tool-setter.ts"
 import type { MachineLimits } from "../../src/domain/motion/limits.ts"
 import { readSimulatedBedLine } from "../../src/machine/contract/simulator.ts"
 import type { SimulatedBed } from "../../src/machine/contract/simulator.ts"
@@ -1385,6 +1389,15 @@ export class SimulatedZ1 {
   private surfaceAt(x: number, y: number): number {
     const [sx, sy] = this.sensor
     if (Math.hypot(x - sx, y - sy) <= SETTER_RADIUS) return sensorZ(this.tool)
+    const met = this.bedSurfaceAt(x, y)
+    // The bed comes as where the wired probe meets it; the 3D probe meets the setter higher on
+    // its ball than a cutter does, so it meets the bed as its own setter top places it.
+    if (this.tool !== 9999) return met
+    return probe3dMachineZ(tipBedZ(met), sensorZ(this.tool))
+  }
+
+  /** Where the wired probe meets the stock or what carries it at machine X Y. */
+  private bedSurfaceAt(x: number, y: number): number {
     const { bed } = this
     if (!bed) return DEFAULT_SURFACE_Z
     const { stock } = bed

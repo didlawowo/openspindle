@@ -957,6 +957,8 @@ exports[`translation resources > the English resources match their recorded text
       "outsideCorner": "the {{corner}} corner",
       "pocketCenter": "the pocket's center in {{axes}}",
       "probing": "The machine is probing {{target}}.",
+      "stockNotPlaced": "The stock could not be set on the probed corner.",
+      "stockPlaced": "The plate's stock is set on the probed corner.",
       "stoppedBefore": "The machine stopped probing {{target}} before it found it.",
     },
     "progress": {
@@ -3214,6 +3216,8 @@ exports[`translation resources > the French resources match their recorded text 
       "outsideCorner": "le coin {{corner}}",
       "pocketCenter": "le centre de la poche en {{axes}}",
       "probing": "La machine sonde {{target}}.",
+      "stockNotPlaced": "La matière n’a pas pu être posée sur le coin palpé.",
+      "stockPlaced": "La matière de la plaque est posée sur le coin palpé.",
       "stoppedBefore": "La machine a cessé de sonder {{target}} avant de le trouver.",
     },
     "progress": {

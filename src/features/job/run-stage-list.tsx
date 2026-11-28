@@ -72,7 +72,7 @@ import { RunChecklistCard } from "./run-checklist-card"
 import { SaveAsAnchor } from "./save-as-anchor"
 import type { RunChecklist } from "./run-checklist"
 import { useReadAnchorsFix } from "@/features/prepare/quick-fix"
-import { runStages } from "./run-stages"
+import { runStages, stageAtSensor } from "./run-stages"
 import type { OperationStage, StageStatus } from "./run-stages"
 import { StageCard } from "./stage-card"
 import { ToolChangePrompt } from "./tool-change-prompt"
@@ -465,10 +465,7 @@ function operationResults(
     source.task === "origin" &&
     ball !== null
   ) {
-    // The probe's length, as the machine measured it at the tool sensor on changing to it here.
-    const atSensor =
-      [...stage.tools].reverse().find((tool) => tool.tool === source.probe)
-        ?.machine[2] ?? null
+    const atSensor = stageAtSensor(stage, source.probe)
     const routineTop = kitForPlate(subject.plate).probing?.routineTop
     const rest = subject.plate.setup.stockAnchor[2]
     const probed = probe3dFacts(

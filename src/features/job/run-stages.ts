@@ -254,3 +254,12 @@ export function runStages(
     }
   }
 }
+
+/** The machine Z the probe numbered `probe` met the tool sensor at in the stage; null without one. */
+export function stageAtSensor(
+  stage: OperationStage,
+  probe: number
+): number | null {
+  const measured = stage.tools.filter((tool) => tool.tool === probe).at(-1)
+  return measured ? measured.machine[2] : null
+}

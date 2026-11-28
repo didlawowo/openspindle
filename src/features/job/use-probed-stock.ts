@@ -2,7 +2,7 @@ import { useEffect } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { useWorkspaceStore } from "@/app/workspace/workspace-context"
-import { firmwareSetup } from "@/app/workspace/firmware-setup"
+import { bedPositionOf } from "@/app/workspace/machine-program"
 import { kitForPlate } from "@/domain/fixtures/catalog"
 import {
   foundPosition,
@@ -66,7 +66,16 @@ export function useProbedStock(view: JobView, subject: JobSubject | null) {
           const key = `${jobId}:${stage.operation.id}`
           if (placed.has(key)) return []
           const corner = probedCorner(stage, subject)
-          return corner ? [{ key, plateId: subject.plate.id, ...corner }] : []
+          return corner
+            ? [
+                {
+                  key,
+                  plateId: subject.plate.id,
+                  deviceId: subject.plate.setup.deviceId,
+                  ...corner,
+                },
+              ]
+            : []
         })
       : []
   const next = pending.at(0)
@@ -76,14 +85,16 @@ export function useProbedStock(view: JobView, subject: JobSubject | null) {
     const plate = workspace.state.plates.find(
       (item) => item.id === next.plateId
     )
-    const kit = plate && kitForPlate(plate)
-    const firmware = kit?.firmware
-    if (!plate || !kit || !firmware) return
-    const [x, y] = firmware.bedPosition(firmwareSetup(plate, kit), [
-      next.found[0],
-      next.found[1],
-      0,
-    ])
+    // The corner is placed with the anchors it was found from: not on a plate moved to another device.
+    if (!plate || plate.setup.deviceId !== next.deviceId) {
+      log.warn("probed stock not placed: plate gone or on another device", {
+        plateId: next.plateId,
+      })
+      return
+    }
+    const bed = bedPositionOf(plate, [next.found[0], next.found[1], 0])
+    if (!bed) return
+    const [x, y] = bed
     const result = workspace.dispatch({
       type: "plate.probedStock",
       plateId: plate.id,

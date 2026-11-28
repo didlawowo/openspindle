@@ -8,8 +8,8 @@ import { moveSetupItem } from "./setup-items"
 
 /**
  * The setup with its stock where a 3D probing routine found its `corner`, at bed X and Y `at`,
- * moved with the design on it, and `height` tall when the routine measured one: a work origin on
- * the stock's top stays on it. The stock keeps its width and depth.
+ * moved with the design on it, and `height` tall when the routine measured one above what the
+ * stock rests on: a work origin on the stock's top stays on it. The stock keeps its width and depth.
  */
 export function withProbedStock(
   setup: PlateSetup,
@@ -19,8 +19,6 @@ export function withProbedStock(
 ): Result<PlateSetup> {
   const { stock, stockAnchor } = setup
   if (!stock) return fail("The plate has no stock to place.")
-  if (height !== null && !(height > 0))
-    return fail("The measured thickness is not above what the stock rests on.")
   const [inX, inY] = cornerInward(corner)
   // The corner is the stock's minimum where the stock lies towards plus from it.
   const minX = inX > 0 ? at[0] : at[0] - stock.width
@@ -30,7 +28,8 @@ export function withProbedStock(
     toMicrometre(minY - stockAnchor[1]),
     0,
   ])
-  if (!moved.ok || height === null) return moved
+  // A thickness at or under what the stock rests on is no measurement of it: the place stays.
+  if (!moved.ok || height === null || !(height > 0)) return moved
   return ok(
     withStockChange(moved.value, {
       ...moved.value,

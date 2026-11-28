@@ -208,7 +208,9 @@ class Bridge:
             if not self.reset_board():
                 self.send_client(b"ERR - SERIAL_UNAVAILABLE\n")
             return
-        if text.split(b" ", 1)[0] == BRIDGE_ID.encode():
+        # Tokenized as the firmware does: every \r removed, split on spaces and tabs.
+        tokens = text.replace(b"\r", b"").split(None, 1)
+        if tokens and tokens[0] == BRIDGE_ID.encode():
             self.send_client(f"ERR {BRIDGE_ID} BAD_ARGUMENT reserved id\n".encode())
             return
         if not self.write_serial(raw + b"\n"):
@@ -230,6 +232,10 @@ class Bridge:
                     raw, buffer = buffer.split(b"\n", 1)
                     if overflow:
                         overflow = False
+                        continue
+                    if len(raw) > LINE_MAX:
+                        log("WARN", f"{who} sent a line too long, dropped")
+                        self.send_client(b"ERR - LINE_TOO_LONG\n")
                         continue
                     self.on_client_line(raw)
                 if len(buffer) > LINE_MAX:
@@ -254,7 +260,12 @@ class Bridge:
 
     def accept_one(self, conn: socket.socket, addr: tuple[str, int]) -> None:
         who = f"client {addr[0]}:{addr[1]}"
-        if not self.slot.acquire(timeout=SLOT_WAIT_S):
+        got_slot = self.slot.acquire(timeout=SLOT_WAIT_S)
+        if got_slot and self.stopping:
+            # The bridge is stopping: the slot stays with the departure being handled.
+            self.slot.release()
+            got_slot = False
+        if not got_slot:
             log("WARN", f"{who} refused: another client is connected")
             try:
                 conn.settimeout(1.0)
@@ -281,10 +292,15 @@ class Bridge:
             self.slot.release()
 
     def shutdown(self) -> None:
-        """Service stop: a connected client is handled as if it had left."""
+        """Service stop: a connected client is handled as if it had left.
+
+        With no client, it waits for a departure already being handled to finish its
+        STOP, and keeps the slot so that nobody connects in between.
+        """
         self.stopping = True
         client = self.client
         if client is None:
+            self.slot.acquire(timeout=2 * STATUS_WAIT_S + 0.5)
             return
         self.client = None
         try:
@@ -294,8 +310,7 @@ class Bridge:
         self.stop_if_moving("client (bridge stopping)")
 
     def serve(self, host: str, port: int) -> None:
-        self.open_serial()
-        threading.Thread(target=self.serial_reader, daemon=True).start()
+        # The TCP port first: a second bridge stops here, before it waits on the serial port.
         server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
@@ -303,6 +318,8 @@ class Bridge:
         except OSError as exc:
             log("ERROR", f"cannot listen on {host}:{port}: {exc} (another bridge running?)")
             sys.exit(1)
+        self.open_serial()
+        threading.Thread(target=self.serial_reader, daemon=True).start()
         server.listen(4)
         log("OK", f"bridge listening on {host}:{port}")
         while True:
@@ -331,6 +348,9 @@ def main() -> int:
     bridge = Bridge(args.serial)
 
     def on_term(signum: int, _frame: object) -> None:
+        # A second signal must not interrupt the STOP of the first.
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
         log("OK", f"signal {signum}: stopping the bridge")
         bridge.shutdown()
         sys.exit(0)

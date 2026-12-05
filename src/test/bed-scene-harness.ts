@@ -43,7 +43,7 @@ export function viewerPlate(id: string): ViewerPlate {
 }
 
 /** Real scene graph and cameras, but no renderer, asset loading or canvas colour resolution. */
-export function bedSceneHarness() {
+export function bedSceneHarness(useDefaultPalette = false) {
   const container = document.createElement("div")
   const canvas = document.createElement("canvas")
   const renderer = { domElement: canvas, getPixelRatio: () => 2 }
@@ -137,7 +137,7 @@ export function bedSceneHarness() {
     Controls,
     Assets,
     pipeline: () => pipeline,
-    palette: () => palette,
+    ...(useDefaultPalette ? {} : { palette: () => palette }),
   } as unknown as BedSceneDependencies
   const scene = BedScene.create(
     container,

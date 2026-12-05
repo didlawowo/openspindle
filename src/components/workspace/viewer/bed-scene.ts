@@ -254,16 +254,14 @@ export class BedScene {
     arrangeLabel: { readonly current: HTMLElement | null },
     events: BedSceneEvents,
     meshes: ModelMeshes,
-    {
-      Stage = ViewerStage,
-      Plate = PlateView,
-      Controls = OrbitControls,
-      Assets = ViewerAssets,
-      pipeline = glowingPipeline,
-      palette = viewerPalette,
-    }: BedSceneDependencies = {}
+    dependencies: BedSceneDependencies = {}
   ) {
-    this.Plate = Plate
+    const Stage = dependencies.Stage ?? ViewerStage
+    const Controls = dependencies.Controls ?? OrbitControls
+    const Assets = dependencies.Assets ?? ViewerAssets
+    const pipeline = dependencies.pipeline ?? glowingPipeline
+    const palette = dependencies.palette ?? viewerPalette
+    this.Plate = dependencies.Plate ?? PlateView
     this.container = container
     this.labels = labels
     this.problemMarkers = problemMarkers

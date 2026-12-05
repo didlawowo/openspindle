@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "vitest"
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import { bedSceneHarness, viewerPlate } from "@/test/bed-scene-harness"
 import { DEFAULT_KIT } from "@/domain/fixtures/catalog"
 import { layoutPlates } from "../bed-viewer-layout"
@@ -12,6 +12,10 @@ describe("BedScene without a GPU", () => {
 
   afterEach(() => {
     harness.scene.dispose()
+    expect(harness.stageDispose).toHaveBeenCalledTimes(1)
+    expect(harness.controlsDispose).toHaveBeenCalledTimes(1)
+    expect(harness.assetsDispose).toHaveBeenCalledTimes(1)
+    expect(harness.pipelineDispose).toHaveBeenCalledTimes(1)
   })
 
   test("repositions every existing view on one bed and back", () => {
@@ -46,12 +50,15 @@ describe("BedScene without a GPU", () => {
     invalidate.mockClear()
     scene.setSharedBed(false)
     expect(first.update).toHaveBeenCalledExactlyOnceWith(plates[0], separate[0])
-    expect(second.update).toHaveBeenCalledExactlyOnceWith(plates[1], separate[1])
+    expect(second.update).toHaveBeenCalledExactlyOnceWith(
+      plates[1],
+      separate[1]
+    )
     expect(second.root.position.x).toBe(separate[1].offsetX)
     expect(invalidate).toHaveBeenCalledTimes(1)
   })
 
-  test("updates retained views, leaves identical input alone and removes missing views", () => {
+  test("updates retained views and removes missing ones", () => {
     const { scene, created, graph, invalidate } = harness
     const a = viewerPlate("a")
     const b = viewerPlate("b")
@@ -113,4 +120,21 @@ describe("BedScene without a GPU", () => {
     scene.present(presentation)
     expect(invalidate).not.toHaveBeenCalled()
   })
+})
+
+test("uses the production palette when no palette is injected", () => {
+  const context = vi
+    .spyOn(HTMLCanvasElement.prototype, "getContext")
+    .mockReturnValue(null)
+  const harness = bedSceneHarness(true)
+  try {
+    harness.scene.setPlates([viewerPlate("a")])
+    const { palette } = harness.created[0].context
+    expect(palette.primary.getHexString()).toBe("3159d7")
+    expect(palette.probe.getHexString()).toBe("facc15")
+    expect(palette).not.toBe(harness.palette)
+  } finally {
+    harness.scene.dispose()
+    context.mockRestore()
+  }
 })

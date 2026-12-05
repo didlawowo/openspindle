@@ -55,19 +55,34 @@ describe("stageAtSensor", () => {
 describe("stageHeight", () => {
   test("a Z1 corner gives the stock's thickness above what it rests on", () => {
     const measured = stage([atSensor(9999, -67.164)])
-    expect(stageHeight(measured, plate(0), -71.935)).toBeCloseTo(5.089, 3)
-    expect(stageHeight(measured, plate(3), -71.935)).toBeCloseTo(2.089, 3)
+    const height = (rest: number) =>
+      stageHeight(measured, plate(rest), "outside-corner", -71.935)
+    expect(height(0)).toMatchObject({ measured: true })
+    expect((height(0) as { height: number }).height).toBeCloseTo(5.089, 3)
+    expect((height(3) as { height: number }).height).toBeCloseTo(2.089, 3)
   })
 
-  test("without the probe measured at the sensor, or a top, there is none", () => {
-    expect(stageHeight(stage([]), plate(0), -71.935)).toBeNull()
+  test("without the probe measured at the sensor it says so; without a top there is none", () => {
+    expect(stageHeight(stage([]), plate(0), "outside-corner", -71.935)).toEqual(
+      { measured: false }
+    )
     expect(
-      stageHeight(stage([atSensor(9999, -67.164)]), plate(0), null)
+      stageHeight(
+        stage([atSensor(9999, -67.164)]),
+        plate(0),
+        "outside-corner",
+        null
+      )
     ).toBeNull()
+  })
+
+  test("another routine, such as an inside corner, measures no thickness", () => {
+    const measured = stage([atSensor(9999, -67.164)])
+    expect(stageHeight(measured, plate(0), "inside-corner", -71.935)).toBeNull()
   })
 
   test("an operation that does not probe measures nothing", () => {
     const file = stage([atSensor(9999, -67.164)], "file")
-    expect(stageHeight(file, plate(0), -71.935)).toBeNull()
+    expect(stageHeight(file, plate(0), "outside-corner", -71.935)).toBeNull()
   })
 })

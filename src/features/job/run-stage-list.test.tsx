@@ -71,7 +71,7 @@ describe("a 3D probing routine's facts", () => {
     expect(thickness([probeAtSensor])).toBe("5.089 mm")
   })
 
-  test("without the probe measured at the sensor, the card shows no thickness", () => {
-    expect(thickness([])).toBeUndefined()
+  test("without the probe measured at the sensor, the card says the thickness was not measured", () => {
+    expect(thickness([])).toBe("facts.stockHeightUnmeasured")
   })
 })

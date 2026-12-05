@@ -1,11 +1,11 @@
 import { useTranslation } from "react-i18next"
 import { useLocation, useNavigate } from "@tanstack/react-router"
-import { Cpu, Layers3, Play } from "lucide-react"
+import { Cpu, Layers3, Play, TabletSmartphone } from "lucide-react"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { isJobActive } from "@/machine/contract"
 import { useMachineSnapshot } from "@/platform/machine"
 
-const SECTIONS = ["prepare", "job", "device"] as const
+const SECTIONS = ["prepare", "job", "device", "panel"] as const
 type Section = (typeof SECTIONS)[number]
 
 const isSection = (value: unknown): value is Section =>
@@ -54,6 +54,10 @@ export function WorkspaceTabs() {
         <TabsTrigger value="device" className="px-4">
           <Cpu />
           {t("tabs.device")}
+        </TabsTrigger>
+        <TabsTrigger value="panel" className="px-4">
+          <TabletSmartphone />
+          {t("tabs.panel")}
         </TabsTrigger>
       </TabsList>
     </Tabs>

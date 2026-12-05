@@ -1985,6 +1985,13 @@ exports[`translation resources > the English resources match their recorded text
       "unreadable": "Cannot read the file on disk: {{reason}}",
       "update": "Update",
     },
+    "panel": {
+      "controls": "Controls",
+      "follow": "Follow",
+      "region": "Machine panel, 480 × 320",
+      "requestedTool": "requested",
+      "tool": "Tool",
+    },
     "project": {
       "cancel": "Cancel",
       "done": "Done",
@@ -2029,6 +2036,7 @@ exports[`translation resources > the English resources match their recorded text
     "tabs": {
       "device": "Device",
       "job": "Job",
+      "panel": "Panel",
       "prepare": "Prepare",
       "running": "(running)",
       "workspace": "Workspace",
@@ -4241,6 +4249,13 @@ exports[`translation resources > the French resources match their recorded text 
       "unreadable": "Lecture impossible du fichier sur le disque : {{reason}}",
       "update": "Mettre à jour",
     },
+    "panel": {
+      "controls": "Commandes",
+      "follow": "Suivi",
+      "region": "Panneau machine, 480 × 320",
+      "requestedTool": "demandé",
+      "tool": "Outil",
+    },
     "project": {
       "cancel": "Annuler",
       "done": "Terminé",
@@ -4285,6 +4300,7 @@ exports[`translation resources > the French resources match their recorded text 
     "tabs": {
       "device": "Périphérique",
       "job": "Travail",
+      "panel": "Panneau",
       "prepare": "Préparer",
       "running": "(en cours)",
       "workspace": "Espace de travail",

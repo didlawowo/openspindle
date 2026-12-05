@@ -86,7 +86,10 @@ export const enJob = {
     foundThere: "there, at machine",
     foundAnd: "and",
     foundOnTop: "on the top it touched",
-    stockPlaced: "The plate's stock is set on the probed corner.",
+    stockPlaced:
+      "The plate's stock is set on the probed corner, {{height}} mm thick as measured.",
+    stockPlacedUnmeasured:
+      "The plate's stock is set on the probed corner. Its thickness was not measured: it keeps the one it had.",
     stockNotPlaced: "The stock could not be set on the probed corner.",
   },
   facts: {

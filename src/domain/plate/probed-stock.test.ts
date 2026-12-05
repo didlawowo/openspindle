@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest"
 import type { Stock } from "@/domain/stock/stock"
-import { createPlateSetup } from "./plate"
+import { applyCommand } from "../workspace/workspace"
+import type { WorkspaceState } from "../workspace/workspace"
+import { createPlate, createPlateSetup } from "./plate"
 import type { PlateSetup } from "./plate"
 import { withProbedStock } from "./probed-stock"
 
@@ -61,6 +63,32 @@ describe("withProbedStock", () => {
 
   test("a plate without stock has nothing to place", () => {
     const empty = { ...setup(), stock: null }
-    expect(withProbedStock(empty, "front-left", [1, 2], 5).ok).toBe(false)
+    expect(withProbedStock(empty, "back-right", [1, 2], 5)).toEqual({
+      ok: false,
+      error: "The plate has no stock to place.",
+    })
+  })
+
+  test("a stock away from Y 0 moves by the gap to the corner found", () => {
+    const away = { ...setup(), stockAnchor: [3.7, 30, 0] as const }
+    expect(
+      placed(withProbedStock(away, "front-left", [1, 2], null)).stockAnchor
+    ).toEqual([1, 2, 0])
+  })
+
+  test("the workspace places the stock of the plate the command names", () => {
+    const [target, other] = [createPlate(setup()), createPlate(setup())]
+    const state = { plates: [target, other] } as unknown as WorkspaceState
+    const result = applyCommand(state, {
+      type: "plate.probedStock",
+      plateId: target.id,
+      corner: "back-left",
+      at: [0, 100],
+      height: 5,
+    })
+    if (!result.ok) throw new Error(result.error)
+    expect(result.value.plates[0].setup.stockAnchor).toEqual([0, 0, 0])
+    expect(result.value.plates[0].setup.stock?.height).toBe(5)
+    expect(result.value.plates[1]).toBe(other)
   })
 })

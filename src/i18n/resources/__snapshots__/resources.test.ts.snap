@@ -959,7 +959,8 @@ exports[`translation resources > the English resources match their recorded text
       "pocketCenter": "the pocket's center in {{axes}}",
       "probing": "The machine is probing {{target}}.",
       "stockNotPlaced": "The stock could not be set on the probed corner.",
-      "stockPlaced": "The plate's stock is set on the probed corner.",
+      "stockPlaced": "The plate's stock is set on the probed corner, {{height}} mm thick as measured.",
+      "stockPlacedUnmeasured": "The plate's stock is set on the probed corner. Its thickness was not measured: it keeps the one it had.",
       "stoppedBefore": "The machine stopped probing {{target}} before it found it.",
     },
     "progress": {
@@ -3219,7 +3220,8 @@ exports[`translation resources > the French resources match their recorded text 
       "pocketCenter": "le centre de la poche en {{axes}}",
       "probing": "La machine sonde {{target}}.",
       "stockNotPlaced": "La matière n’a pas pu être posée sur le coin palpé.",
-      "stockPlaced": "La matière de la plaque est posée sur le coin palpé.",
+      "stockPlaced": "La matière de la plaque est posée sur le coin palpé, avec l’épaisseur mesurée de {{height}} mm.",
+      "stockPlacedUnmeasured": "La matière de la plaque est posée sur le coin palpé. Son épaisseur n’a pas été mesurée : elle garde la sienne.",
       "stoppedBefore": "La machine a cessé de sonder {{target}} avant de le trouver.",
     },
     "progress": {

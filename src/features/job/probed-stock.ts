@@ -7,9 +7,9 @@ import {
 } from "@/domain/probing/tasks/origin/result"
 import { boundTools } from "@/domain/tools/tool-table"
 import type { WorkspaceCommand } from "@/domain/workspace/workspace"
-import { stageHeight } from "./run-stages"
+import { runStages, stageHeight } from "./run-stages"
 import type { OperationStage } from "./run-stages"
-import type { JobSubject } from "./job-view"
+import type { JobSubject, JobView } from "./job-view"
 
 /** A done Outside corner to set its plate's stock on, once: `key` names its job and operation. */
 export type ProbedCorner = {
@@ -20,7 +20,7 @@ export type ProbedCorner = {
   readonly corner: Probe3dCorner
   /** Machine X and Y where the routine found the corner. */
   readonly found: readonly [number, number]
-  /** The stock's measured thickness; null when the routine measured none. */
+  /** The stock's measured thickness; null when the routine measured none, or none above 0. */
   readonly height: number | null
 }
 
@@ -46,15 +46,20 @@ function probedCorner(
   const result = originResult(source.params, ball, contacts.contacts)
   const found = foundPosition(result)
   if (!found) return null
-  return {
-    corner: source.params.corner,
-    found,
-    height: stageHeight(stage, subject.plate, result.top),
-  }
+  const measured = stageHeight(
+    stage,
+    subject.plate,
+    source.params.routine,
+    result.top
+  )
+  const height =
+    measured?.measured && measured.height > 0 ? measured.height : null
+  return { corner: source.params.corner, found, height }
 }
 
 /**
- * The done Outside corners of job `jobId` that are not yet `placed`, in its operations' order.
+ * The done Outside corners of job `jobId` that are not yet `placed`, in its operations' order;
+ * none for a plate without stock, which has nothing to set on them.
  */
 export function probedCorners(
   jobId: string,
@@ -62,6 +67,7 @@ export function probedCorners(
   subject: JobSubject,
   placed: ReadonlySet<string>
 ): ProbedCorner[] {
+  if (!subject.plate.setup.stock) return []
   return stages.flatMap((stage) => {
     const key = `${jobId}:${stage.operation.id}`
     if (placed.has(key)) return []
@@ -92,4 +98,18 @@ export function probedStockCommand(
     at: [bed[0], bed[1]],
     height: probed.height,
   }
+}
+
+/**
+ * The done Outside corners of this window's running or ended job not yet `placed`, whatever tab
+ * shows; none without a job this window ran.
+ */
+export function pendingProbedCorners(
+  view: JobView,
+  placed: ReadonlySet<string>
+): ProbedCorner[] {
+  if (view.kind === "idle" || !view.session) return []
+  const { operations } = runStages(view, view.session)
+  if (!operations) return []
+  return probedCorners(view.job.id, operations, view.session, placed)
 }

@@ -4,6 +4,7 @@ import { useStoredAnchorsSync } from "@/app/fixtures/use-stored-anchors-sync"
 import { useMachineOriginSync } from "@/app/workspace/use-machine-origin-sync"
 import { SectionErrorPlacement } from "@/features/error-report/error-fallback"
 import { JobIndicator } from "@/features/job/job-indicator"
+import { useProbedStock } from "@/features/job/use-probed-stock"
 import { FileDropZone } from "@/features/shell/file-drop-zone"
 import { WorkspaceTabs } from "@/features/shell/workspace-tabs"
 import { useToolPictures } from "@/features/tool-library"
@@ -16,6 +17,7 @@ function WorkspaceLayout() {
   useDeviceProfileSync()
   useStoredAnchorsSync()
   useMachineOriginSync()
+  useProbedStock()
   useToolPictures()
   return (
     <FileDropZone>

@@ -3,6 +3,7 @@ import type { ContactsMeasurement, TouchMeasurement } from "@/machine/contract"
 import { bedPositionOf } from "@/app/workspace/machine-program"
 import { createPlateSetup } from "@/domain/plate/plate"
 import type { Plate } from "@/domain/plate/plate"
+import type { Stock } from "@/domain/stock/stock"
 import { probedCorners, probedStockCommand } from "./probed-stock"
 import type { ProbedCorner } from "./probed-stock"
 import type { OperationStage } from "./run-stages"
@@ -35,14 +36,20 @@ const probeAtSensor: TouchMeasurement = {
 
 const stage = (
   id: string,
-  { routine = "outside-corner", status = "done" } = {}
+  {
+    routine = "outside-corner",
+    status = "done",
+    kind = "probing",
+    measured = contacts.contacts,
+    tools = [probeAtSensor],
+  } = {}
 ): OperationStage =>
   ({
     operation: {
       id,
       tools: [{ local: 9999, plate: 9999 }],
       source: {
-        kind: "probing",
+        kind,
         task: "origin",
         probe: 9999,
         params: { routine, corner: "back-left", axes: "xy" },
@@ -52,28 +59,34 @@ const stage = (
     status,
     surface: null,
     grid: null,
-    contacts,
-    tools: [probeAtSensor],
+    contacts: { ...contacts, contacts: measured },
+    tools,
   }) as unknown as OperationStage
 
-const plate = (deviceId: string | null = null): Plate =>
+const plate = (deviceId: string | null = null, id = "plate"): Plate =>
   ({
-    id: "plate",
+    id,
     tools: [{ number: 9999, toolId: "probe" }],
     setup: {
       ...createPlateSetup({
-        stock: null,
-        stockSource: "unspecified",
+        stock: { width: 150, depth: 100, height: 4 } as Stock,
+        stockSource: "assigned",
         deviceId,
       }),
       stockAnchor: [40, 60, 0],
     },
   }) as unknown as Plate
 
-const subject = (withBall = true): JobSubject =>
+const subject = (withBall = true, on = plate()): JobSubject =>
   ({
-    plate: plate(),
-    tools: withBall ? [{ id: "probe", diameter: 2 }] : [],
+    plate: on,
+    // A cutter first: the probe's ball is the tool the plate binds to the probe's number.
+    tools: withBall
+      ? [
+          { id: "cutter", diameter: 6 },
+          { id: "probe", diameter: 2 },
+        ]
+      : [],
   }) as unknown as JobSubject
 
 describe("probedCorners", () => {
@@ -107,6 +120,30 @@ describe("probedCorners", () => {
     ).toEqual([])
     expect(probedCorners("job", stages, subject(false), new Set())).toEqual([])
   })
+
+  test("a partial routine, a machining operation or a plate without stock sets nothing", () => {
+    const partial = stage("partial", {
+      measured: contacts.contacts.slice(0, 3),
+    })
+    const milled = stage("milled", { kind: "file" })
+    expect(
+      probedCorners("job", [partial, milled], subject(), new Set())
+    ).toEqual([])
+    const bare = { ...plate(), setup: { ...plate().setup, stock: null } }
+    expect(
+      probedCorners("job", [stage("corner")], subject(true, bare), new Set())
+    ).toEqual([])
+  })
+
+  test("without the probe measured at the sensor, the stock keeps its height", () => {
+    const [found] = probedCorners(
+      "job",
+      [stage("corner", { tools: [] })],
+      subject(),
+      new Set()
+    )
+    expect(found.height).toBeNull()
+  })
 })
 
 describe("probedStockCommand", () => {
@@ -128,6 +165,11 @@ describe("probedStockCommand", () => {
       at: [x, y],
       height: 5.089,
     })
+  })
+
+  test("only the plate the corner was probed on is placed", () => {
+    const other = plate(null, "other")
+    expect(probedStockCommand([other, plate()], probed)?.plateId).toBe("plate")
   })
 
   test("a plate gone, or set up since for another device, is left as it is", () => {

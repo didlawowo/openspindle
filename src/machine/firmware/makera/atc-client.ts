@@ -42,6 +42,9 @@ type Pending = {
  * actuator control. The timer sends read-only queries; neither it nor receive retries moves.
  */
 export class AtcClient {
+  private readonly clock: Clock
+  private readonly write: (line: string) => void
+  private readonly changed: (state: AtcLinkState) => void
   private timer: TimerHandle | null = null
   private nextId = 1
   private line = ""
@@ -64,10 +67,14 @@ export class AtcClient {
   }
 
   constructor(
-    private readonly clock: Clock,
-    private readonly write: (line: string) => void,
-    private readonly changed: (state: AtcLinkState) => void
-  ) {}
+    clock: Clock,
+    write: (line: string) => void,
+    changed: (state: AtcLinkState) => void
+  ) {
+    this.clock = clock
+    this.write = write
+    this.changed = changed
+  }
 
   snapshot(): AtcLinkState {
     return this.current
@@ -145,7 +152,7 @@ export class AtcClient {
     this.query = null
     this.parameters.clear()
     this.settings = null
-    this.initialStatus = true
+    this.initialStatus = !reboot
     this.uncertain = false
     if (reboot) this.fail("The actuator rebooted; its position is lost.")
     this.patch({
@@ -175,9 +182,10 @@ export class AtcClient {
       this.fail("Interrupted by Stop.")
     const id = this.id()
     const { status } = this.current
-    const timeout = status && this.settings
-      ? actionTimeout(action, this.settings, status)
-      : QUERY_TIMEOUT_MS
+    const timeout =
+      status && this.settings
+        ? actionTimeout(action, this.settings, status)
+        : QUERY_TIMEOUT_MS
     return new Promise((resolve, reject) => {
       this.pending = {
         id,
@@ -196,7 +204,7 @@ export class AtcClient {
   private fail(error: string) {
     const pending = this.pending
     this.pending = null
-    this.patch({ pending: null, error, positionLost: true })
+    this.patch({ pending: null, error, status: null, positionLost: true })
     pending?.reject(new Error(error))
   }
 
@@ -313,6 +321,7 @@ export class AtcClient {
           positionLost: pending.action === "STOP" || pending.action === "CLEAR",
         })
         pending.resolve()
+        if (this.identified && !this.settings) this.ask("GET")
       }
     }
   }

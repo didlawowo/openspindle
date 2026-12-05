@@ -2,7 +2,14 @@
 export type AtcAction = "HOME" | "OPEN" | "CLOSE" | "CLEAR" | "STOP"
 
 export type AtcStatus = {
-  state: "UNHOMED" | "HOMING" | "CLOSED" | "OPENING" | "OPEN" | "CLOSING" | "FAULT"
+  state:
+    | "UNHOMED"
+    | "HOMING"
+    | "CLOSED"
+    | "OPENING"
+    | "OPEN"
+    | "CLOSING"
+    | "FAULT"
   position: number
   target: number
   home: boolean
@@ -24,12 +31,17 @@ export type AtcSettings = {
 }
 
 export function parseStatus(details: string): AtcStatus | null {
-  const match = /^state=(UNHOMED|HOMING|CLOSED|OPENING|OPEN|CLOSING|FAULT) pos=(-?\d+) target=(-?\d+) home=([01]) open_sensor=([01]) motor=(on|off) fault=([A-Z_]+|none)$/.exec(details)
+  const match =
+    /^state=(UNHOMED|HOMING|CLOSED|OPENING|OPEN|CLOSING|FAULT) pos=(-?\d+) target=(-?\d+) home=([01]) open_sensor=([01]) motor=(on|off) fault=([A-Z_]+|none)$/.exec(details)
   if (!match) return null
+  const position = Number(match[2])
+  const target = Number(match[3])
+  if (!Number.isSafeInteger(position) || !Number.isSafeInteger(target))
+    return null
   return {
     state: match[1] as AtcStatus["state"],
-    position: Number(match[2]),
-    target: Number(match[3]),
+    position,
+    target,
     home: match[4] === "1",
     openSensor: match[5] === "1",
     motor: match[6] === "on",
@@ -38,11 +50,16 @@ export function parseStatus(details: string): AtcStatus | null {
 }
 
 export function parseParameter(line: string): [string, number] | null {
-  const match = /^PARAM ([a-z_]+)=(-?\d+) default=-?\d+ min=-?\d+ max=-?\d+$/.exec(line)
-  return match ? [match[1], Number(match[2])] : null
+  const match =
+    /^PARAM ([a-z_]+)=(-?\d+) default=-?\d+ min=-?\d+ max=-?\d+$/.exec(line)
+  if (!match) return null
+  const value = Number(match[2])
+  return Number.isSafeInteger(value) ? [match[1], value] : null
 }
 
-export function readSettings(values: ReadonlyMap<string, number>): AtcSettings | null {
+export function readSettings(
+  values: ReadonlyMap<string, number>
+): AtcSettings | null {
   const openSteps = values.get("open_steps")
   const speed = values.get("speed")
   const accel = values.get("accel")
@@ -53,16 +70,25 @@ export function readSettings(values: ReadonlyMap<string, number>): AtcSettings |
   const moveTimeoutMs = values.get("move_timeout_ms")
   const openSensorEnabled = values.get("open_sensor_enabled")
   if (
-    openSteps === undefined || openSteps <= 0 ||
-    speed === undefined || speed <= 0 ||
-    accel === undefined || accel <= 0 ||
-    homeSpeed === undefined || homeSpeed <= 0 ||
-    homeMaxSteps === undefined || homeMaxSteps <= 0 ||
-    homeBackoffMax === undefined || homeBackoffMax < 0 ||
-    homeOvertravel === undefined || homeOvertravel < 0 ||
-    moveTimeoutMs === undefined || moveTimeoutMs <= 0 ||
+    openSteps === undefined ||
+    openSteps <= 0 ||
+    speed === undefined ||
+    speed <= 0 ||
+    accel === undefined ||
+    accel <= 0 ||
+    homeSpeed === undefined ||
+    homeSpeed <= 0 ||
+    homeMaxSteps === undefined ||
+    homeMaxSteps <= 0 ||
+    homeBackoffMax === undefined ||
+    homeBackoffMax < 0 ||
+    homeOvertravel === undefined ||
+    homeOvertravel < 0 ||
+    moveTimeoutMs === undefined ||
+    moveTimeoutMs <= 0 ||
     (openSensorEnabled !== 0 && openSensorEnabled !== 1)
-  ) return null
+  )
+    return null
   return {
     openSteps,
     speed,
@@ -83,17 +109,23 @@ export function actionTimeout(
   status: AtcStatus
 ): number {
   const phase = (steps: number, speed: number) =>
-    Math.ceil(steps * 1000 / speed + settings.speed * 1000 / settings.accel) +
-    settings.moveTimeoutMs
+    Math.ceil(
+      (steps * 1000) / speed + (settings.speed * 1000) / settings.accel
+    ) + settings.moveTimeoutMs
   if (action === "HOME") {
     const speed = Math.min(settings.homeSpeed, settings.speed)
-    return 2000 +
+    return (
+      2000 +
       phase(settings.homeBackoffMax, speed) +
       phase(settings.homeMaxSteps, speed) +
       phase(settings.homeOvertravel, settings.speed)
+    )
   }
   if (action === "OPEN")
-    return 2000 + phase(Math.abs(settings.openSteps - status.position), settings.speed)
+    return (
+      2000 +
+      phase(Math.abs(settings.openSteps - status.position), settings.speed)
+    )
   if (action === "CLOSE")
     return 2000 + phase(Math.abs(status.position), settings.speed)
   return 2000
@@ -133,14 +165,26 @@ export function verifiesAction(
   switch (action) {
     case "HOME":
     case "CLOSE":
-      return status.state === "CLOSED" && status.position === 0 &&
-        status.home && status.fault === null
+      return (
+        status.state === "CLOSED" &&
+        status.position === 0 &&
+        status.home &&
+        status.fault === null
+      )
     case "OPEN":
-      return settings !== null && status.state === "OPEN" &&
-        status.position === settings.openSteps && !status.home &&
-        (!settings.openSensorEnabled || status.openSensor) && status.fault === null
+      return (
+        settings !== null &&
+        status.state === "OPEN" &&
+        status.position === settings.openSteps &&
+        !status.home &&
+        (!settings.openSensorEnabled || status.openSensor) &&
+        status.fault === null
+      )
     case "STOP":
-      return !status.motor && (status.state === "UNHOMED" || status.state === "FAULT")
+      return (
+        !status.motor &&
+        (status.state === "UNHOMED" || status.state === "FAULT")
+      )
     case "CLEAR":
       return status.state === "UNHOMED" && status.fault === null && !status.motor
   }

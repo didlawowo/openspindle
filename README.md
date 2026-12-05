@@ -22,7 +22,7 @@ OpenSpindle is a desktop app for preparing, checking and running jobs on a Maker
 - A run checklist, upload read-back and large programs sent in parts
 - The job followed live in the 3D view, with the moves ahead, where the probe touches next and the time left
 - Machine controls, a console to send the machine one line at a time, the machine's camera, its height map and its stored anchors
-- A Panel the size of a 4-inch touch screen, with the machine's position, the job's progress, jogging, Pause and Stop
+- A Panel the size of a 4-inch touch screen, with the work position, the job's progress and time left, jogging in 0.1, 1 and 10 mm steps, Reset, Pause and Stop
 - Machine alarms by name, with what clears them; a pressed E-stop and failed homing diagnosed, with a read of the home switches
 - A simulated Z1 to try jobs on without a machine, moving as the Z1's planner moves it, its camera picture drawn as the Z1's camera sees the bed (**Settings › General › Z1 Simulator device**)
 - A firmware configuration editor with verified saves, a saved vacuum-power default, and work-light brightness for each appearance with an inactivity timer; the machine's own light timer, which darkens a dimmed light as a job starts, turned off from the Device page

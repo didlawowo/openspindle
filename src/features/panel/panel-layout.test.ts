@@ -3,7 +3,12 @@ import { disconnectedSnapshot } from "@/machine/contract"
 import type { MachineSnapshot, Telemetry } from "@/machine/contract"
 import { i18n } from "@/i18n/renderer"
 import { commandReason, machineState } from "@/features/device/machine-controls"
-import { panelAxes, panelJobControl } from "./panel-layout"
+import {
+  panelAxes,
+  panelJobControl,
+  panelShowsStop,
+  panelTimeLeft,
+} from "./panel-layout"
 
 const t = i18n.getFixedT("en", "device")
 const device = { name: "Z1", host: "127.0.0.1", port: 2222, model: "Z1" }
@@ -76,6 +81,13 @@ describe("the machine's state and command reasons", () => {
     expect(machineState(connected(false), telemetry(null))).toBe("Run")
   })
 
+  test("hides Stop without a machine, restarting included, and shows it with one", () => {
+    const restarting = { ...snapshot.connection, restarting: true }
+    expect(panelShowsStop(snapshot)).toBe(false)
+    expect(panelShowsStop({ connection: restarting })).toBe(false)
+    expect(panelShowsStop(connected(false))).toBe(true)
+  })
+
   test("takes the reason from availability, then from the command's range", () => {
     expect(commandReason(snapshot, "jog", undefined, t)).toBe(
       "Connect a device first."
@@ -97,4 +109,11 @@ describe("the machine's state and command reasons", () => {
       )
     ).toBe("Enter a value within the allowed range.")
   })
+})
+
+test("the Panel shows the time left of a followed job, never the whole plan's", () => {
+  const eta = { seconds: 90, toolChanges: 0, remaining: true }
+  expect(panelTimeLeft(eta)).toBe(eta)
+  expect(panelTimeLeft({ ...eta, remaining: false })).toBeNull()
+  expect(panelTimeLeft(null)).toBeNull()
 })

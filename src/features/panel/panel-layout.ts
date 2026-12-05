@@ -1,5 +1,21 @@
-import type { Telemetry } from "@/machine/contract"
+import type { MachineSnapshot, Telemetry } from "@/machine/contract"
 import type { JobViewKind } from "@/features/job/job-view"
+import type { JobEta } from "@/features/job/use-job-timeline"
+
+/** The jog steps the Panel offers, in millimetres: fewer than the Device page's, for a finger. */
+export const PANEL_JOG_STEPS: readonly number[] = [0.1, 1, 10]
+
+/** Stop shows while a machine is connected, and is hidden without one. */
+export function panelShowsStop(
+  snapshot: Pick<MachineSnapshot, "connection">
+): boolean {
+  return snapshot.connection.device !== null
+}
+
+/** The time left to show: only from where a followed job is, never the whole plan's time. */
+export function panelTimeLeft(eta: JobEta | null): JobEta | null {
+  return eta?.remaining ? eta : null
+}
 
 /** The job control the Panel offers beside Stop, as the Job tab's toolbar offers it; never Run. */
 export function panelJobControl(kind: JobViewKind): "pause" | "resume" | null {

@@ -1,11 +1,18 @@
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
+import { RotateCcw } from "lucide-react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { isFresh } from "@/machine/contract"
 import type { AvailabilityKey, MachineCommand } from "@/machine/contract"
-import { useMachineCommand, useMachineSnapshot } from "@/platform/machine"
+import {
+  useMachineCommand,
+  useMachineSnapshot,
+  useResetMachine,
+} from "@/platform/machine"
+import { ReasonButton } from "@/components/workspace/reason-button"
 import { DeviceJogCard } from "@/features/device/device-jog-card"
 import { numberText, toolText } from "@/features/device/device-format"
 import {
@@ -13,6 +20,7 @@ import {
   machineState,
   machineStateText,
 } from "@/features/device/machine-controls"
+import { ResetMachineDialog } from "@/features/device/reset-machine-dialog"
 import { JobProgressDetails } from "@/features/job/job-details"
 import { useJobActions } from "@/features/job/job-hooks"
 import { JobStatusBadge } from "@/features/job/job-status-badge"
@@ -21,21 +29,36 @@ import {
   ResumeButton,
   StopButton,
 } from "@/features/job/stage-card"
+import { etaText } from "@/features/job/job-timeline"
+import { followTarget, jobSubject } from "@/features/job/job-view"
+import { useJobTimeline } from "@/features/job/use-job-timeline"
 import { useJobView } from "@/features/job/use-job-view"
-import { panelAxes, panelJobControl } from "./panel-layout"
+import {
+  PANEL_JOG_STEPS,
+  panelAxes,
+  panelJobControl,
+  panelShowsStop,
+  panelTimeLeft,
+} from "./panel-layout"
 
 /**
  * The Panel: the machine's position, its job's progress and the jog pad in the size of a 4-inch
- * touch screen (480 × 320), with Pause or Resume and Stop always in reach. It shows the same
- * machine state as the rest of the app and never runs a program.
+ * touch screen (480 × 320), with Reset, Pause or Resume, and Stop while a machine is connected.
+ * It shows the same machine state as the rest of the app and never runs a program.
  */
 export function PanelPage() {
   const { t } = useTranslation("shell")
   const { t: deviceT } = useTranslation("device")
+  const { t: jobT } = useTranslation("job")
   const snapshot = useMachineSnapshot()
   const command = useMachineCommand()
   const view = useJobView()
   const actions = useJobActions()
+  const reset = useResetMachine()
+  const [confirmReset, setConfirmReset] = useState(false)
+  // Time left only for this window's job, which carries the plan it was sent with.
+  const timeline = useJobTimeline(jobSubject(view, null), followTarget(view))
+  const timeLeft = panelTimeLeft(timeline.eta)
   const telemetry = isFresh(snapshot.telemetry, Date.now())
     ? snapshot.telemetry
     : null
@@ -98,6 +121,11 @@ export function PanelPage() {
                     <JobStatusBadge view={view} />
                   </div>
                   <JobProgressDetails job={job} subject={null} />
+                  {timeLeft && (
+                    <span className="font-numeric text-muted-foreground">
+                      {etaText(timeLeft, jobT)}
+                    </span>
+                  )}
                 </CardContent>
               </Card>
             )}
@@ -120,18 +148,40 @@ export function PanelPage() {
           <TabsContent value="controls" className="min-h-0 overflow-auto">
             <DeviceJogCard
               limits={snapshot.limits}
+              steps={PANEL_JOG_STEPS}
               reason={reason}
               allowed={allowed}
               execute={execute}
             />
           </TabsContent>
         </Tabs>
-        <div className="flex shrink-0 justify-end gap-2">
-          {control === "pause" && <PauseButton action={actions.pause} />}
-          {control === "resume" && <ResumeButton action={actions.resume} />}
-          <StopButton action={actions.stop} />
+        <div className="flex shrink-0 items-center justify-between gap-2">
+          <ReasonButton
+            label={deviceT("panel.reset")}
+            variant="outline"
+            reason={reason("reset")}
+            disabled={reset.isPending}
+            onClick={() => setConfirmReset(true)}
+          >
+            <RotateCcw />
+            {deviceT("panel.reset")}
+          </ReasonButton>
+          <div className="flex gap-2">
+            {control === "pause" && <PauseButton action={actions.pause} />}
+            {control === "resume" && <ResumeButton action={actions.resume} />}
+            {panelShowsStop(snapshot) && <StopButton action={actions.stop} />}
+          </div>
         </div>
       </section>
+      <ResetMachineDialog
+        open={confirmReset}
+        onOpenChange={setConfirmReset}
+        onReset={() =>
+          reset.mutate(undefined, {
+            onError: (error) => toast.error(error.message),
+          })
+        }
+      />
     </main>
   )
 }

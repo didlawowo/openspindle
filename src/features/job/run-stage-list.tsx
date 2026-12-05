@@ -377,11 +377,16 @@ export function probe3dFacts(
   const facts: Fact[] = []
   if (result.top !== null)
     facts.push({ label: t("facts.top"), value: <Height z={result.top} /> })
-  const stockHeight = stageHeight(stage, plate, result.top)
-  if (stockHeight !== null)
+  const stockHeight = stageHeight(stage, plate, params.routine, result.top)
+  if (stockHeight?.measured)
     facts.push({
       label: t("facts.stockHeight"),
-      value: `${mm(stockHeight)} mm`,
+      value: `${mm(stockHeight.height)} mm`,
+    })
+  if (stockHeight?.measured === false)
+    facts.push({
+      label: t("facts.stockHeight"),
+      value: t("facts.stockHeightUnmeasured"),
     })
   const size = result.size.filter((value) => value !== null)
   if (size.length)

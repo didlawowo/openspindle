@@ -267,21 +267,34 @@ export function stageAtSensor(
   return measured ? measured.machine[2] : null
 }
 
+/** A stock thickness a corner probing gave: measured, or not because the probe was not measured at the sensor in the job. */
+export type StageHeight =
+  | { readonly measured: true; readonly height: number }
+  | { readonly measured: false }
+
 /**
- * The stock's thickness a probing stage measured from the top it touched at machine Z `top`,
- * above what the plate's stock rests on (`measuredHeight`); null without a probing operation.
+ * The stock's thickness an outside corner stage measured from the top it touched at machine Z
+ * `top`, above what the plate's stock rests on (`measuredHeight`); unmeasured when the probe was
+ * not measured at the sensor in the same stage; null for another routine or operation, without a
+ * top, or on a machine that cannot place them.
  */
 export function stageHeight(
   stage: OperationStage,
   plate: Plate,
+  routine: string,
   top: number | null
-): number | null {
+): StageHeight | null {
   const { source } = stage.operation
-  if (source.kind !== "probing") return null
-  return measuredHeight(
+  if (source.kind !== "probing" || routine !== "outside-corner" || top === null)
+    return null
+  const atSensor = stageAtSensor(stage, source.probe)
+  if (atSensor === null) return { measured: false }
+  const height = measuredHeight(
+    // Stryker disable next-line OptionalChaining -- the only kit (Z1) always has probing
     kitForPlate(plate).probing?.routineTop,
     top,
-    stageAtSensor(stage, source.probe),
+    atSensor,
     plate.setup.stockAnchor[2]
   )
+  return height === null ? null : { measured: true, height }
 }

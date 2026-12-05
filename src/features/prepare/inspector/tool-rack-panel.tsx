@@ -62,9 +62,7 @@ export function ToolRackPanel({ plate }: { plate: Plate }) {
           unit="mm"
           label={t("rack.approach")}
           value={rack.approachHeight}
-          onCommit={(approachHeight) =>
-            configure({ ...rack, approachHeight })
-          }
+          onCommit={(approachHeight) => configure({ ...rack, approachHeight })}
         />
       </Field>
       <Field>

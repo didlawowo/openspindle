@@ -34,7 +34,9 @@ describe("rack viewer", () => {
         { index: 1, offsetX: 0 },
       ])
     ).toHaveLength(4)
-    expect(layoutRack([{ deviceId: null }], [{ index: 0, offsetX: 0 }])).toEqual([])
+    expect(
+      layoutRack([{ deviceId: null }], [{ index: 0, offsetX: 0 }])
+    ).toEqual([])
   })
 
   test("rendered boxes use the layout, distinguish occupancy and release resources on update", () => {

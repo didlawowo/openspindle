@@ -20,16 +20,26 @@ test("the rack panel edits the model without machine calls", () => {
   stores.workspace.dispatch({ type: "library.tools", tools: [tool] })
   stores.workspace.dispatch({ type: "plates.add", plates: [plate] })
   const { host } = renderWithProviders(<Panel />, { stores })
-  fireEvent.click(screen.getByRole("button", { name: "Configure example tool rack" }))
+  fireEvent.click(
+    screen.getByRole("button", { name: "Configure example tool rack" })
+  )
   expect(stores.workspace.state.plates[0].setup.toolRack?.slots).toHaveLength(4)
-  expect(screen.getByText("Tool rack (machine coordinates, mm)")).toBeInTheDocument()
+  expect(
+    screen.getByText("Tool rack (machine coordinates, mm)")
+  ).toBeInTheDocument()
   expect(screen.getByText("Slot 4", { exact: true })).toBeInTheDocument()
   const coordinate = screen.getByRole("textbox", { name: "Slot 2 position X" })
   fireEvent.change(coordinate, { target: { value: "-110" } })
   fireEvent.blur(coordinate)
-  expect(stores.workspace.state.plates[0].setup.toolRack?.slots[1].position[0]).toBe(-110)
-  expect(screen.getByRole("combobox", { name: "Slot 2 tool" })).toBeInTheDocument()
-  fireEvent.click(screen.getByRole("button", { name: "Remove rack from model" }))
+  expect(
+    stores.workspace.state.plates[0].setup.toolRack?.slots[1].position[0]
+  ).toBe(-110)
+  expect(
+    screen.getByRole("combobox", { name: "Slot 2 tool" })
+  ).toBeInTheDocument()
+  fireEvent.click(
+    screen.getByRole("button", { name: "Remove rack from model" })
+  )
   expect(stores.workspace.state.plates[0].setup.toolRack).toBeNull()
   expect(host.machine.current().execute).not.toHaveBeenCalled()
   expect(host.machine.current().run).not.toHaveBeenCalled()

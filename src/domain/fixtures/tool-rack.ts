@@ -11,7 +11,9 @@ import type { Result } from "../primitives"
 
 export const ToolRackSchema = z.object({
   slots: z
-    .array(z.object({ position: Point3Schema, toolId: EntityIdSchema.nullable() }))
+    .array(
+      z.object({ position: Point3Schema, toolId: EntityIdSchema.nullable() })
+    )
     .min(1)
     .max(32),
   approachHeight: CoordinateSchema,
@@ -48,9 +50,7 @@ export function assignRackSlot(
 }
 
 /** A rack is optional and its values are checked before being stored. */
-export function validateRack(
-  rack: ToolRack | null
-): Result<ToolRack | null> {
+export function validateRack(rack: ToolRack | null): Result<ToolRack | null> {
   const issue = schemaIssue(ToolRackSchema.nullable(), rack)
   return issue ? fail(issue) : ok(rack)
 }

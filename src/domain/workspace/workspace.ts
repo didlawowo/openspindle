@@ -719,7 +719,8 @@ function commandResult(
         const { setup } = plate
         const sameDevice = setup.deviceId === command.deviceId
         const rack = profileRack(profile, command.deviceId)
-        const toolRack = rack === undefined && sameDevice ? setup.toolRack : rack
+        const toolRack =
+          rack === undefined && sameDevice ? setup.toolRack : rack
         const defaults =
           command.useDefaults &&
           plate.example &&

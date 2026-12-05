@@ -69,7 +69,7 @@ export function projectProfileOf(plates: readonly Plate[]): ProjectProfile {
   }
 }
 
-/** A plate adopts the project's device without changing stock, operations or placed fixtures. */
+/** The rack saved for a particular device, or for the disconnected workspace. */
 export function profileRack(profile: ProjectProfile, deviceId: string | null) {
   const key = deviceId ?? ""
   return profile.toolRacks && Object.hasOwn(profile.toolRacks, key)
@@ -77,6 +77,7 @@ export function profileRack(profile: ProjectProfile, deviceId: string | null) {
     : undefined
 }
 
+/** A plate adopts the project's device without changing stock, operations or placed fixtures. */
 export function setupOnProject(
   setup: PlateSetup,
   profile: ProjectProfile,

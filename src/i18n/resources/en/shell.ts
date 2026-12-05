@@ -4,7 +4,15 @@ export const enShell = {
     prepare: "Prepare",
     job: "Job",
     device: "Device",
+    panel: "Panel",
     running: "(running)",
+  },
+  panel: {
+    region: "Machine panel, 480 × 320",
+    follow: "Follow",
+    controls: "Controls",
+    tool: "Tool",
+    requestedTool: "requested",
   },
   drop: {
     overlay: "Drop NC files or a project",

@@ -4,21 +4,21 @@ import { FakeAtcActuator } from "./atc-actuator.ts"
 import type { AtcFault } from "./atc-actuator.ts"
 
 /** One loopback TCP client, like the Raspberry Pi bridge (docs/atc-actuator.md). */
-export function serveAtc(port: number, fault: AtcFault): Promise<{
+export function serveAtc(
+  port: number,
+  fault: AtcFault
+): Promise<{
   port: number
   close: () => void
 }> {
   const board = new FakeAtcActuator(fault)
   let client: Socket | null = null
   let boot = true
+  const waiting = new Map<Socket, ReturnType<typeof setTimeout>>()
   const send = (lines: string[]) => {
     for (const line of lines) client?.write(line + "\n")
   }
-  const server = createServer((socket) => {
-    if (client) {
-      socket.end("ERR - BRIDGE_BUSY\n")
-      return
-    }
+  const accept = (socket: Socket) => {
     client = socket
     socket.setKeepAlive(true, 1000)
     socket.setEncoding("ascii")
@@ -33,7 +33,7 @@ export function serveAtc(port: number, fault: AtcFault): Promise<{
         if (c === "\r") continue
         if (c === "\n") {
           if (overflow) send(["ERR - LINE_TOO_LONG"])
-          else if (line === "BRIDGE RESET") send(board.reset())
+          else if (line.trim() === "BRIDGE RESET") send(board.reset())
           else send(board.receive(line, Date.now()))
           line = ""
           overflow = false
@@ -44,11 +44,34 @@ export function serveAtc(port: number, fault: AtcFault): Promise<{
         }
       }
     })
-    socket.on("error", () => socket.destroy())
     socket.on("close", () => {
-      if (client !== socket) return
       board.disconnect()
       client = null
+      const next = waiting.entries().next().value
+      if (next) {
+        const [pending, timer] = next
+        clearTimeout(timer)
+        waiting.delete(pending)
+        accept(pending)
+      }
+    })
+  }
+  const server = createServer((socket) => {
+    socket.on("error", () => socket.destroy())
+    if (!client) {
+      accept(socket)
+      return
+    }
+    waiting.set(
+      socket,
+      setTimeout(() => {
+        waiting.delete(socket)
+        socket.end("ERR - BRIDGE_BUSY\n")
+      }, 1500)
+    )
+    socket.once("close", () => {
+      clearTimeout(waiting.get(socket))
+      waiting.delete(socket)
     })
   })
   return new Promise((resolve, reject) => {
@@ -56,12 +79,18 @@ export function serveAtc(port: number, fault: AtcFault): Promise<{
     server.listen(port, "127.0.0.1", () => {
       const timer = setInterval(() => send(board.tick(Date.now())), 5)
       const address = server.address()
-      if (!address || typeof address === "string") throw new Error("ATC TCP address unavailable")
+      if (!address || typeof address === "string")
+        throw new Error("ATC TCP address unavailable")
       resolve({
         port: address.port,
         close: () => {
           clearInterval(timer)
           board.disconnect()
+          for (const [pending, timeout] of waiting) {
+            clearTimeout(timeout)
+            pending.destroy()
+          }
+          waiting.clear()
           client?.destroy()
           server.close()
         },

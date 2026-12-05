@@ -152,7 +152,9 @@ const device = simulator.device
 const actuator = values["atc-actuator"]
   ? await serveAtc(atcPort, atcFault).catch((error: unknown) => {
       simulator.close()
-      console.error(`The ATC simulator could not listen on 127.0.0.1:${atcPort}: ${String(error)}`)
+      console.error(
+        `The ATC simulator could not listen on 127.0.0.1:${atcPort}: ${String(error)}`
+      )
       process.exit(1)
     })
   : null

@@ -33,7 +33,14 @@ const parameters = {
 
 type Key = keyof typeof parameters
 type Settings = Record<Key, number>
-type State = "UNHOMED" | "HOMING" | "CLOSED" | "OPENING" | "OPEN" | "CLOSING" | "FAULT"
+type State =
+  | "UNHOMED"
+  | "HOMING"
+  | "CLOSED"
+  | "OPENING"
+  | "OPEN"
+  | "CLOSING"
+  | "FAULT"
 type Verb = "HOME" | "OPEN" | "CLOSE"
 type Move = {
   id: string
@@ -85,7 +92,7 @@ export function configError(p: Settings): string {
 
 /** Symmetric acceleration/deceleration, triangular for short moves. */
 export function travelMs(steps: number, speed: number, accel: number): number {
-  const ramp = speed * speed / accel
+  const ramp = (speed * speed) / accel
   if (steps <= ramp) return 2000 * Math.sqrt(steps / accel)
   return 1000 * (steps / speed + speed / accel)
 }
@@ -102,9 +109,14 @@ export class FakeAtcActuator {
   private move: Move | null = null
   private rebooted = false
 
-  private readonly injection: AtcFault
+  private injection: AtcFault
 
   constructor(injection: AtcFault = "none") {
+    this.injection = injection
+  }
+
+  /** Change a fault between commands when driving the simulator in a test. */
+  setFault(injection: AtcFault): void {
     this.injection = injection
   }
 
@@ -114,13 +126,18 @@ export class FakeAtcActuator {
 
   private home(): boolean {
     if (this.injection === "home-missing") return false
-    return this.injection === "home-stuck" || this.physical <= this.settings.home_overtravel
+    return (
+      this.injection === "home-stuck" ||
+      this.physical <= this.settings.home_overtravel
+    )
   }
 
   private openSensor(): boolean {
-    return this.settings.open_sensor_enabled === 1 &&
+    return (
+      this.settings.open_sensor_enabled === 1 &&
       this.injection !== "open-not-confirmed" &&
       this.physical >= this.settings.open_steps
+    )
   }
 
   private forget(): void {
@@ -152,7 +169,9 @@ export class FakeAtcActuator {
       this.target = this.pos
     }
     this.forget()
-    replies.push(`DONE ${id} STOP was=${move ? "moving" : "idle"} state=${this.state}`)
+    replies.push(
+      `DONE ${id} STOP was=${move ? "moving" : "idle"} state=${this.state}`
+    )
     return replies
   }
 
@@ -175,37 +194,51 @@ export class FakeAtcActuator {
     let fault = ""
     if (verb === "HOME") {
       this.state = "HOMING"
-      const backoff = this.home() ? Math.min(p.home_backoff_max, p.home_overtravel + 1) : 0
-      duration = 1000 * (backoff + Math.abs(this.physical + backoff - p.home_overtravel)) / homeSpeed
-        + travelMs(p.home_overtravel, p.speed, p.accel)
-      if (this.injection === "home-stuck" || (this.home() && p.home_backoff_max <= p.home_overtravel)) {
+      const backoff = this.home()
+        ? Math.min(p.home_backoff_max, p.home_overtravel + 1)
+        : 0
+      duration =
+        (1000 * (backoff + Math.abs(this.physical + backoff - p.home_overtravel))) /
+          homeSpeed +
+        travelMs(p.home_overtravel, p.speed, p.accel)
+      if (
+        this.injection === "home-stuck" ||
+        (this.home() && p.home_backoff_max <= p.home_overtravel)
+      ) {
         fault = "SWITCH_STUCK"
-        duration = 1000 * p.home_backoff_max / homeSpeed
+        duration = (1000 * p.home_backoff_max) / homeSpeed
         to = this.pos + p.home_backoff_max
         physicalTo = this.physical + p.home_backoff_max
-      } else if (this.injection === "home-missing" || this.physical > p.home_max_steps + p.home_overtravel) {
+      } else if (
+        this.injection === "home-missing" ||
+        this.physical > p.home_max_steps + p.home_overtravel
+      ) {
         fault = "HOME_NOT_FOUND"
-        duration = 1000 * p.home_max_steps / homeSpeed
+        duration = (1000 * p.home_max_steps) / homeSpeed
         to = this.pos - p.home_max_steps
         physicalTo = this.physical - p.home_max_steps
       } else if (this.injection === "overtravel" && p.open_sensor_enabled) {
         fault = "OVERTRAVEL"
         physicalTo = p.open_steps
         to = this.pos + p.open_steps
-        duration = 1000 * p.open_steps / homeSpeed
+        duration = (1000 * p.open_steps) / homeSpeed
       }
     } else if (verb === "OPEN") {
       this.state = "OPENING"
       to = p.open_steps
       physicalTo = to
-      duration = travelMs(to - this.pos, p.speed, p.accel)
+      duration = travelMs(Math.abs(to - this.pos), p.speed, p.accel)
       if (this.injection === "home-stuck") {
         fault = "SWITCH_STUCK"
         physicalTo = to = clear + 1
         duration = travelMs(to - this.pos, p.speed, p.accel)
       } else {
-        if (this.injection === "lost-steps") physicalTo = Math.max(0, to - clear - 1)
-        if (p.open_sensor_enabled && (this.injection === "open-not-confirmed" || physicalTo < to)) {
+        if (this.injection === "lost-steps")
+          physicalTo = Math.max(0, to - clear - 1)
+        if (
+          p.open_sensor_enabled &&
+          (this.injection === "open-not-confirmed" || physicalTo < to)
+        ) {
           fault = "OPEN_NOT_CONFIRMED"
           duration += 50
         }
@@ -234,8 +267,16 @@ export class FakeAtcActuator {
       physicalTo = (this.physical + physicalTo) / 2
     }
     this.move = {
-      id, verb, start: now, end: now + Math.max(5, duration),
-      from: this.pos, to, physicalFrom: this.physical, physicalTo, fault, reboot,
+      id,
+      verb,
+      start: now,
+      end: now + Math.max(5, duration),
+      from: this.pos,
+      to,
+      physicalFrom: this.physical,
+      physicalTo,
+      fault,
+      reboot,
     }
     this.motor = true
     return [`ACK ${id} ${verb}`]
@@ -244,15 +285,21 @@ export class FakeAtcActuator {
   tick(now: number): string[] {
     const m = this.move
     if (!m) return []
-    const progress = Math.min(1, Math.max(0, (now - m.start) / (m.end - m.start)))
+    const progress = Math.min(
+      1,
+      Math.max(0, (now - m.start) / (m.end - m.start))
+    )
     this.pos = Math.round(m.from + (m.to - m.from) * progress)
-    this.physical = m.physicalFrom + (m.physicalTo - m.physicalFrom) * progress
+    this.physical =
+      m.physicalFrom + (m.physicalTo - m.physicalFrom) * progress
     if (now < m.end) return []
     if (m.reboot) {
       this.rebooted = true
       return this.reset()
     }
     if (m.fault) return this.fail(m.id, m.fault)
+    if (m.verb !== "OPEN" && !this.home())
+      return this.fail(m.id, "POSITION_LOST")
     this.move = null
     this.state = m.verb === "OPEN" ? "OPEN" : "CLOSED"
     if (this.state === "CLOSED" && this.settings.idle_disable) this.motor = false
@@ -276,7 +323,7 @@ export class FakeAtcActuator {
       }
       id = verb
       verb = words.shift() ?? ""
-      if (id === "999999999") return [`ERR ${id} BAD_ARGUMENT`]
+      if (id === "999999999") return [`ERR ${id} BAD_ARGUMENT reserved id`]
       if (!verb) return [`ERR ${id} BAD_ARGUMENT missing command`]
     }
     verb = verb.toUpperCase()
@@ -288,7 +335,9 @@ export class FakeAtcActuator {
       if (verb === "STOP") return this.stop(id)
       if (verb === "PING") return done(" atc-z1 fw=sim")
       if (verb === "STATUS")
-        return done(` state=${this.state} pos=${this.pos} target=${this.target} home=${Number(this.home())} open_sensor=${Number(this.openSensor())} motor=${this.motor ? "on" : "off"} fault=${this.fault}`)
+        return done(
+          ` state=${this.state} pos=${this.pos} target=${this.target} home=${Number(this.home())} open_sensor=${Number(this.openSensor())} motor=${this.motor ? "on" : "off"} fault=${this.fault}`
+        )
       if (this.move) return err(`BUSY ${this.state}`)
       if (verb === "CLEAR") {
         if (this.state === "FAULT") this.state = "UNHOMED"
@@ -301,10 +350,13 @@ export class FakeAtcActuator {
           if (!isKey(key)) return err(`UNKNOWN_PARAM ${key}`)
           return done(` ${key}=${p[key]}`)
         }
-        return [...keys.map((k) => {
-          const [def, min, max] = parameters[k]
-          return `PARAM ${k}=${p[k]} default=${def} min=${min} max=${max}`
-        }), ...done()]
+        return [
+          ...keys.map((k) => {
+            const [def, min, max] = parameters[k]
+            return `PARAM ${k}=${p[k]} default=${def} min=${min} max=${max}`
+          }),
+          ...done(),
+        ]
       }
       if (verb === "SET") {
         const [key, raw] = words
@@ -314,7 +366,10 @@ export class FakeAtcActuator {
         const value = Number(raw)
         if (!/^[+-]?\d+$/.test(raw) || value < min || value > max)
           return err(`OUT_OF_RANGE ${key} range=${min}..${max}`)
-        if (this.state === "OPEN" && (wiring.includes(key) || geometry.includes(key)))
+        if (
+          this.state === "OPEN" &&
+          (wiring.includes(key) || geometry.includes(key))
+        )
           return err("NOT_CLOSED CLOSE first")
         p[key] = value
         if (wiring.includes(key)) this.forget()
@@ -335,17 +390,25 @@ export class FakeAtcActuator {
       }
       if (verb === "HOME" || verb === "OPEN" || verb === "CLOSE") {
         if (this.state === "FAULT") return err(`FAULTED ${this.fault}`)
-        if (verb === "HOME" && this.state === "OPEN") return err("NOT_CLOSED CLOSE first")
-        if ((verb === "OPEN" && this.state === "OPEN") || (verb === "CLOSE" && this.state === "CLOSED"))
+        if (verb === "HOME" && this.state === "OPEN")
+          return err("NOT_CLOSED CLOSE first")
+        if (
+          (verb === "OPEN" && this.state === "OPEN") ||
+          (verb === "CLOSE" && this.state === "CLOSED")
+        )
           return [`ACK ${id} ${verb}`, ...done(` pos=${this.pos} already`)]
-        if (verb === "OPEN" && this.state !== "CLOSED" || verb === "CLOSE" && this.state !== "OPEN")
+        if (
+          (verb === "OPEN" && this.state !== "CLOSED") ||
+          (verb === "CLOSE" && this.state !== "OPEN")
+        )
           return err(`NOT_HOMED ${this.state}`)
         if (verb !== "CLOSE") {
           const bad = configError(p)
           if (bad) return err(`BAD_CONFIG ${bad}`)
         }
         if (verb === "HOME" && this.openSensor()) return err("OPEN_SENSOR_ACTIVE")
-        if (verb === "OPEN" && !this.home()) return this.fail(id, "POSITION_LOST")
+        if (verb === "OPEN" && !this.home())
+          return this.fail(id, "POSITION_LOST")
         return this.start(id, verb, now)
       }
       return err(`UNKNOWN_COMMAND ${verb}`)

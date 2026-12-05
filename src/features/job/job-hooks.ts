@@ -1,9 +1,3 @@
-import {
-  useWorkspace,
-  plateIndex,
-  useWorkspaceStore,
-} from "@/app/workspace/workspace-context"
-import { plateReach } from "@/domain/probing/tasks/origin/reach"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -13,9 +7,15 @@ import {
   simulatedBedOf,
 } from "@/app/workspace/machine-program"
 import { usePlateDiagnostics } from "@/app/workspace/use-plate-diagnostics"
+import {
+  plateIndex,
+  useWorkspace,
+  useWorkspaceStore,
+} from "@/app/workspace/workspace-context"
 import type { CompiledPlate } from "@/domain/compile/compile"
 import { kitForPlate } from "@/domain/fixtures/catalog"
 import { plateLabel } from "@/domain/plate/plate"
+import { plateReach } from "@/domain/probing/tasks/origin/reach"
 import type { Plate } from "@/domain/plate/plate"
 import { rulesOf } from "@/domain/rules/rules"
 import { runSubjects } from "@/domain/rules/stages"

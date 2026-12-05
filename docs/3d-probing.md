@@ -72,14 +72,18 @@ The wait and the routine form one **3D probing** section in the Plates list, the
 
 ### Probe reach
 
-Before Run, the checklist's **Probe clear** follows each Outside corner that starts from a stored anchor (a start picked in the 3D view is one) where its probe goes on the bed, from the start, the corner, the distances, the depth and the probe's ball, as the firmware's routine moves (`makera-z1/firmware.ts`), and fails, naming the operation, when:
+Before Run, the checklist's **Probe clear** follows where the probe goes in each Outside corner that starts from a stored anchor (a start picked in the 3D view is one): from the start, the corner, the distances, the depth and the probe's ball (its diameter in the tool library), it comes down beside each side where the machine's firmware does (the kit's `cornerDescents`). The piece it probes is the tallest of the plate's stock and fixtures under its start, so a corner picked on a clamp probes the clamp, and the stock is then one of the other pieces.
 
-- the start is less than 10 mm inside the stock's sides, so the first touch could miss its top;
-- a descent beside a side comes down less than the ball's radius and 10 mm beyond the stock's side, so the probe could land on its edge: the distance must exceed how far in the start is by that much;
-- a descent comes down over another plate's stock or a fixture whose top is above the depth it comes down to;
-- a descent is outside the machine's travel (its kit's work area).
+It fails Run, naming the operation, when the model already has the probe hit something:
 
-The 10 mm (`PLACEMENT_MARGIN`) covers how far off a stock placed from the bed's photo can be: 3.7 mm on a Z1 on 28 November 2026. A corner from the probe position, which starts wherever the probe is, and one whose probe has no ball diameter in the library are not checked.
+- the start is off the piece's top;
+- a descent comes down on the piece's side, within the ball's radius of it: the message gives the distance that clears it, from the same start, and the start must then be picked again, as a picked start keeps its place;
+- the depth reaches the piece's underside, so the probe comes down onto what the piece rests on;
+- a descent comes down within the ball's radius of another of the plate's pieces whose top is above where it comes down, or within the ball's radius and 10 mm of another plate's stock or fixtures.
+
+It passes with a warning when the probe only comes closer than 10 mm (`PLACEMENT_MARGIN`) to them: the start less than 10 mm inside the two sides it probes, a descent less than the ball's radius and 10 mm from the piece's side or from another of the plate's pieces, which a piece placed from the bed's photo or a typed size may be off by; or a descent beyond the kit's working area (`workArea` from `workAreaOrigin`, the machine's published travel rather than its configured limits).
+
+A corner from the probe position, which starts wherever the probe is, one whose probe has no ball diameter in the library, and the other routines are not checked; neither is the path the probe takes from where it comes down back to the side, only where it comes down.
 
 ### In the Job tab
 

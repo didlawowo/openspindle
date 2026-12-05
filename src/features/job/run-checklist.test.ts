@@ -4,6 +4,7 @@ import { i18n } from "@/i18n/renderer"
 import type { Stock } from "@/domain/stock/stock"
 import { platesClear, probeClear } from "./run-checklist"
 import type { RunContext } from "./run-checklist"
+import { STOCK } from "@/domain/probing/tasks/origin/reach"
 
 const t = i18n.getFixedT("en", "job")
 
@@ -54,16 +55,17 @@ describe("the probe-clear check", () => {
     ...plate,
     operations: [{ id: "op", name: "Outside corner" }],
   }
-  const show = (kind: string, name?: string) =>
+  const at = [0, 0, 0]
+  const check = (hazards: object[], piece = STOCK) =>
     probeClear.show(
       {
         plate: corner,
-        probeReach: [
-          { operationId: "op", hazards: [{ kind, at: [0, 0, 0], name }] },
-        ],
+        probeReach: [{ operationId: "op", piece, hazards }],
       } as unknown as RunContext,
       t
-    ).reason
+    )
+  const reason = (hazard: object, piece?: string) =>
+    check([{ at, ...hazard }], piece).reason
 
   test("passes without a hazard and waits for a plate", () => {
     const clear = { plate, probeReach: [] } as unknown as RunContext
@@ -72,16 +74,44 @@ describe("the probe-clear check", () => {
     expect(probeClear.show(none, t).status).toBe("pending")
   })
 
-  test("names the operation and what the probe could hit", () => {
-    expect(show("start-off-stock")).toMatch(
-      /^Outside corner: the probe starts less than 10 mm/
+  test("a hazard the model has hit blocks Run; one only near it warns", () => {
+    const near = { kind: "lands-on", blocking: false, at, name: "Clamp" }
+    const hit = { kind: "start-off", blocking: true, at }
+    expect(check([near])).toMatchObject({ status: "pass", warning: true })
+    expect(check([near]).fix).toMatchObject({ kind: "prepare" })
+    expect(check([near, hit])).toMatchObject({
+      status: "fail",
+      reason: expect.stringMatching(/starts off the stock's top/),
+      fix: { kind: "prepare" },
+    })
+  })
+
+  test("names the operation, the piece it probes and what the probe could hit", () => {
+    expect(reason({ kind: "start-off", blocking: true }, "Top clamp")).toBe(
+      "Outside corner: the probe starts off Top clamp's top, so its first touch finds nothing there. Pick the start on it again."
     )
-    expect(show("lands-on-stock")).toMatch(
-      /^Outside corner: the probe comes down less than 10 mm/
+    expect(reason({ kind: "start-off", blocking: false })).toMatch(
+      /^Outside corner: the probe starts less than 10 mm inside the sides of the stock/
     )
-    expect(show("lands-on", "Brass")).toMatch(
-      /^Outside corner: the probe comes down on Brass\./
+    expect(
+      reason({ kind: "lands-on-piece", blocking: true, distance: 25.2 })
+    ).toBe(
+      "Outside corner: the probe comes down on the stock's side. Set that distance to at least 26 mm, then pick the start again."
     )
-    expect(show("out-of-travel")).toMatch(/outside the machine's travel/)
+    expect(
+      reason({ kind: "lands-on-piece", blocking: false, distance: 26 })
+    ).toMatch(/less than 10 mm beside the stock's side.* at least 26 mm/)
+    expect(
+      reason({ kind: "below-piece", blocking: true, thickness: 1.5 })
+    ).toMatch(/below the stock, only 1.5 mm thick.*Set Depth under 1.5 mm/)
+    expect(
+      reason({ kind: "lands-on", blocking: true, name: "Plate 2" })
+    ).toMatch(/^Outside corner: the probe comes down on Plate 2\./)
+    expect(
+      reason({ kind: "lands-on", blocking: false, name: STOCK }, "Top clamp")
+    ).toMatch(/less than 10 mm from the stock,/)
+    expect(reason({ kind: "out-of-travel", blocking: false })).toMatch(
+      /beyond the machine's working area/
+    )
   })
 })

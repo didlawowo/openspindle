@@ -196,6 +196,15 @@ export const frJob: UiResources["job"] = {
     platesClear: "Plaques espacées les unes des autres",
     platesOverlap:
       "Sa matière touche celle de {{plate}} ; écartez-les sur le plateau.",
+    probeClear: "Sonde à l'écart des bords et des autres pièces",
+    probeStartOffStock:
+      "{{operation}} : la sonde part à moins de {{margin}} mm des bords de la matière et pourrait manquer son dessus. Pointez le départ plus à l'intérieur.",
+    probeLandsOnStock:
+      "{{operation}} : la sonde descend à moins de {{margin}} mm du bord de la matière et pourrait se poser sur l'arête. Augmentez la distance X ou Y, ou pointez le départ plus près du coin.",
+    probeLandsOn:
+      "{{operation}} : la sonde descend sur {{name}}. Déplacez le départ, ou écartez les pièces.",
+    probeOutOfTravel:
+      "{{operation}} : la sonde descend hors de la course de la machine. Palpez un autre coin, ou déplacez la matière.",
     tools: "Outils assignés",
     operations: "Opérations à jour",
     designRules: "Règles de conception respectées",

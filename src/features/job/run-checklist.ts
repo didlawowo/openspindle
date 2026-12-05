@@ -1,3 +1,5 @@
+import { PLACEMENT_MARGIN } from "@/domain/probing/tasks/origin/reach"
+import type { OperationReach } from "@/domain/probing/tasks/origin/reach"
 import type { CompiledPlate } from "@/domain/compile/compile"
 import type { DesignRuleCheck } from "@/domain/design-rules/check"
 import {
@@ -77,6 +79,8 @@ export type RunContext = {
    * bed cannot overlap. Null when the plate is clear of the others.
    */
   readonly stockConflict: string | null
+  /** What in the plate's Outside corners could break the probe (`plateReach`); none when clear. */
+  readonly probeReach: readonly OperationReach[]
 }
 
 /** One row of the Run checklist: a named condition of Run, as it shows for the context. */
@@ -217,6 +221,37 @@ export const platesClear: RunCheckRow = {
       t("check.platesOverlap", { plate: stockConflict }),
       openPrepare(t)
     )
+  },
+}
+
+/** Why a probe's run could hit something, in the words of the Run checklist. */
+function reachProblem(
+  plate: Plate,
+  { operationId, hazards }: OperationReach,
+  t: JobT
+): string {
+  const operation =
+    plate.operations.find(({ id }) => id === operationId)?.name ?? ""
+  const margin = PLACEMENT_MARGIN
+  const [hazard] = hazards
+  if (hazard.kind === "start-off-stock")
+    return t("check.probeStartOffStock", { operation, margin })
+  if (hazard.kind === "lands-on-stock")
+    return t("check.probeLandsOnStock", { operation, margin })
+  if (hazard.kind === "lands-on")
+    return t("check.probeLandsOn", { operation, name: hazard.name })
+  return t("check.probeOutOfTravel", { operation })
+}
+
+/** The plate's Outside corners leave the probe clear of the stock's edges and other pieces. */
+export const probeClear: RunCheckRow = {
+  id: "probe-clear",
+  label: "check.probeClear",
+  show: ({ plate, probeReach }, t) => {
+    if (!plate) return pending(t("check.waitsForPlate"))
+    const first = probeReach.at(0)
+    if (!first) return pass()
+    return fail(reachProblem(plate, first, t), openPrepare(t))
   },
 }
 
@@ -362,6 +397,7 @@ export const RUN_CHECKLIST: readonly RunCheckRow[] = [
   deviceConnected,
   plateCompiles,
   platesClear,
+  probeClear,
   toolsAssigned,
   operationsCurrent,
   designRulesMet,

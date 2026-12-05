@@ -70,6 +70,17 @@ The title names the probe in the plate's T9999 entry. `M480.n` runs the routine 
 
 The wait and the routine form one **3D probing** section in the Plates list, the G-code list and the Job timeline. When a plate combines operations, only an operation of these four strategies may run `M480`, with T9999 active, a stopped spindle and `G21 G90`. The 3D view draws the probe's path green as the firmware moves ([firmware-preview.md](firmware-preview.md)): its touches and side searches meet the stock and the plate's fixtures where the plate places them, and what the plate does not model, such as a pocket, is found where the plate's work origin is when the routine reaches it from its start, or else where its start was set for it.
 
+### Probe reach
+
+Before Run, the checklist's **Probe clear** follows each Outside corner that starts from a stored anchor (a start picked in the 3D view is one) where its probe goes on the bed, from the start, the corner, the distances, the depth and the probe's ball, as the firmware's routine moves (`makera-z1/firmware.ts`), and fails, naming the operation, when:
+
+- the start is less than 10 mm inside the stock's sides, so the first touch could miss its top;
+- a descent beside a side comes down less than the ball's radius and 10 mm beyond the stock's side, so the probe could land on its edge: the distance must exceed how far in the start is by that much;
+- a descent comes down over another plate's stock or a fixture whose top is above the depth it comes down to;
+- a descent is outside the machine's travel (its kit's work area).
+
+The 10 mm (`PLACEMENT_MARGIN`) covers how far off a stock placed from the bed's photo can be: 3.7 mm on a Z1 on 28 November 2026. A corner from the probe position, which starts wherever the probe is, and one whose probe has no ball diameter in the library are not checked.
+
 ### In the Job tab
 
 The firmware's routines reply to every connection, even from a played file, so the machine reports each contact (`[PRB:x,y,z:1]`). The operation's card in the Job tab counts them as they come, then shows the machine X and Y where the routine set work X0 and Y0, the top it set Z0 on, and a pocket's or boss's size between the sides it touched, or that the machine stopped before the routine found it ([device-jobs.md](device-jobs.md#the-job-tab)).

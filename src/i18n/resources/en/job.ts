@@ -190,6 +190,15 @@ export const enJob = {
     program: "Plate compiles",
     platesClear: "Plates clear of each other",
     platesOverlap: "Its stock touches {{plate}}'s; separate them on the bed.",
+    probeClear: "Probe clear of the stock's edges and other pieces",
+    probeStartOffStock:
+      "{{operation}}: the probe starts less than {{margin}} mm inside the stock's sides and could miss its top. Pick the start further in.",
+    probeLandsOnStock:
+      "{{operation}}: the probe comes down less than {{margin}} mm beside the stock's side and could land on its edge. Increase Distance X or Y, or pick the start closer to the corner.",
+    probeLandsOn:
+      "{{operation}}: the probe comes down on {{name}}. Move the start, or the pieces apart.",
+    probeOutOfTravel:
+      "{{operation}}: the probe comes down outside the machine's travel. Probe another corner, or move the stock.",
     tools: "Tools assigned",
     operations: "Operations up to date",
     designRules: "Design rules met",

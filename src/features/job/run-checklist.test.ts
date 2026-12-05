@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest"
 import { createPlate, createPlateSetup } from "@/domain/plate/plate"
 import { i18n } from "@/i18n/renderer"
 import type { Stock } from "@/domain/stock/stock"
-import { platesClear } from "./run-checklist"
+import { platesClear, probeClear } from "./run-checklist"
 import type { RunContext } from "./run-checklist"
 
 const t = i18n.getFixedT("en", "job")
@@ -46,5 +46,42 @@ describe("the plates-clear check", () => {
       "Its stock touches Plate 2's; separate them on the bed."
     )
     expect(result.fix).toMatchObject({ kind: "prepare" })
+  })
+})
+
+describe("the probe-clear check", () => {
+  const corner = {
+    ...plate,
+    operations: [{ id: "op", name: "Outside corner" }],
+  }
+  const show = (kind: string, name?: string) =>
+    probeClear.show(
+      {
+        plate: corner,
+        probeReach: [
+          { operationId: "op", hazards: [{ kind, at: [0, 0, 0], name }] },
+        ],
+      } as unknown as RunContext,
+      t
+    ).reason
+
+  test("passes without a hazard and waits for a plate", () => {
+    const clear = { plate, probeReach: [] } as unknown as RunContext
+    expect(probeClear.show(clear, t)).toEqual({ status: "pass" })
+    const none = { plate: null, probeReach: [] } as unknown as RunContext
+    expect(probeClear.show(none, t).status).toBe("pending")
+  })
+
+  test("names the operation and what the probe could hit", () => {
+    expect(show("start-off-stock")).toMatch(
+      /^Outside corner: the probe starts less than 10 mm/
+    )
+    expect(show("lands-on-stock")).toMatch(
+      /^Outside corner: the probe comes down less than 10 mm/
+    )
+    expect(show("lands-on", "Brass")).toMatch(
+      /^Outside corner: the probe comes down on Brass\./
+    )
+    expect(show("out-of-travel")).toMatch(/outside the machine's travel/)
   })
 })

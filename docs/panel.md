@@ -16,17 +16,17 @@ The Pi beside the Z1 carries the USB relay (`z1-usb-pont.py`): it opens the Z1's
 
 ### Two clients
 
-The relay accepts **one client at a time** (`listen(1)`, a lock around the USB device): while OpenSpindle on the Mac is connected through it, a second client is refused. The Z1 itself takes a USB client and a Wi-Fi client at once (tried read-only for 6 s on 28/11), but that does not make the relay share.
+The relay accepts **one client at a time** (`listen(1)`, a lock around the USB device): while OpenSpindle on the Mac is connected through it, a second client is refused. The Z1 itself takes a USB client and a Wi-Fi client at once (tried read-only for 6 s), but that does not make the relay share.
 
 Options, to decide:
 
 1. **The relay fans out**: it keeps the one USB link and serves several TCP clients. Every client's bytes go to the machine; every reply goes to every client. Two writers on one stream interleave commands and file transfers, so the relay would have to give the line to one writer and let the others only read, except for Stop.
-2. **The screen reads, the Mac drives**: the relay gives the screen a read-only copy of what the machine sends (status reports), and forwards from the screen only the stop the Makera adapter sends. Jog and Reset from the screen then work only while no other client is connected.
+2. **The screen reads, the Mac drives**: the relay gives the screen a read-only copy of what the machine sends (status reports), and forwards from the screen only the Makera adapter's halt frame (`adapter.halt`). Whether the relay can slip that frame in while the Mac uploads a file, without breaking the transfer's framing, is still to check. Jog and Reset from the screen then work only while no other client is connected.
 3. **The screen goes through OpenSpindle**: the Mac's app exposes the Panel's state and commands to the Pi. That is a server in the app, which the product rule "Electron only" excludes without Chris's agreement.
 
 Recommendation: option 2. It keeps one writer on the machine at a time, keeps Stop available on both sides, and needs no server in OpenSpindle. The screen's jog is then for when the Mac is not connected, or the Mac's connection gives way to it while it is idle.
 
-Stop always available: in option 2 the relay forwards the screen's Stop even while the Mac holds the line, so Stop stays on both sides. Neither side retries a command after reconnecting.
+Stop always available: in option 2 the relay forwards the screen's Stop even while the Mac holds the line, so Stop stays on both sides, once the point above is checked. Neither side retries a command after reconnecting.
 
 ### What the screen shows when the Mac runs the job
 
@@ -34,7 +34,7 @@ The relay sees only the serial stream. From the machine's status reports the scr
 
 ### Technology on the Pi
 
-A Pi 4 with 1 GB and an SPI screen redraws slowly (a full 480 × 320 frame over SPI takes tens of milliseconds) and has no room for a browser beside the relay. A small native program fits: Python, as the relay already is, drawing on the framebuffer or DRM device with a light toolkit (pygame, or LVGL through its Python binding), reading touches from the `ads7846` input device. It shares the relay's process or talks to it over a local socket.
+A Pi 4 with 1 GB and an SPI screen redraws slowly (a full 480 × 320 frame in 16-bit colour at 16 MHz takes about 150 ms, some six frames a second) and has no room for a browser beside the relay. A small native program is the candidate, to try on the hardware: Python, as the relay already is, drawing on the framebuffer or DRM device with a light toolkit (pygame, or LVGL through its Python binding), reading touches from the `ads7846` input device. It shares the relay's process or talks to it over a local socket.
 
 What it keeps of the Panel: the layout and its decisions as `src/features/panel/panel-layout.ts` states them (work position in large figures, Pause or Resume beside Stop, Stop hidden without a machine, jog steps of 0.1, 1 and 10 mm, Reset behind a confirmation), and the machine's status parsing, which would be written again in Python from `src/machine/firmware/makera` rather than shared.
 

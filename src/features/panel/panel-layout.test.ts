@@ -4,6 +4,7 @@ import type { MachineSnapshot, Telemetry } from "@/machine/contract"
 import { i18n } from "@/i18n/renderer"
 import { commandReason, machineState } from "@/features/device/machine-controls"
 import {
+  PANEL_JOG_STEPS,
   panelAxes,
   panelJobControl,
   panelShowsStop,
@@ -116,4 +117,8 @@ test("the Panel shows the time left of a followed job, never the whole plan's", 
   expect(panelTimeLeft(eta)).toBe(eta)
   expect(panelTimeLeft({ ...eta, remaining: false })).toBeNull()
   expect(panelTimeLeft(null)).toBeNull()
+})
+
+test("the Panel jogs in steps of 0.1, 1 and 10 mm", () => {
+  expect(PANEL_JOG_STEPS).toEqual([0.1, 1, 10])
 })

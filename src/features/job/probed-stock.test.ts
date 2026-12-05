@@ -4,10 +4,16 @@ import { bedPositionOf } from "@/app/workspace/machine-program"
 import { createPlateSetup } from "@/domain/plate/plate"
 import type { Plate } from "@/domain/plate/plate"
 import type { Stock } from "@/domain/stock/stock"
-import { probedCorners, probedStockCommand } from "./probed-stock"
+import type { WorkspaceCommand } from "@/domain/workspace/workspace"
+import {
+  pendingProbedCorners,
+  placeProbedCorners,
+  probedCorners,
+  probedStockCommand,
+} from "./probed-stock"
 import type { ProbedCorner } from "./probed-stock"
 import type { OperationStage } from "./run-stages"
-import type { JobSubject } from "./job-view"
+import type { JobSubject, JobView } from "./job-view"
 
 // The aluminium plate's corner on a Z1 (2026-11-28): the top twice, then the left and back sides.
 const contacts: ContactsMeasurement = {
@@ -135,6 +141,28 @@ describe("probedCorners", () => {
     ).toEqual([])
   })
 
+  test("a thickness at or under what the stock rests on is none", () => {
+    const raised = {
+      ...plate(),
+      setup: { ...plate().setup, stockAnchor: [40, 60, 6] },
+    }
+    const [found] = probedCorners(
+      "job",
+      [stage("corner")],
+      subject(true, raised as Plate),
+      new Set()
+    )
+    expect(found.height).toBeNull()
+  })
+
+  test("without a job this window ran, nothing is pending", () => {
+    expect(
+      pendingProbedCorners({ kind: "idle" }, new Set())
+    ).toEqual([])
+    const unseen = { kind: "running", session: null } as unknown as JobView
+    expect(pendingProbedCorners(unseen, new Set())).toEqual([])
+  })
+
   test("without the probe measured at the sensor, the stock keeps its height", () => {
     const [found] = probedCorners(
       "job",
@@ -177,5 +205,39 @@ describe("probedStockCommand", () => {
   test("a plate gone, or set up since for another device, is left as it is", () => {
     expect(probedStockCommand([], probed)).toBeNull()
     expect(probedStockCommand([plate("other-device")], probed)).toBeNull()
+  })
+})
+
+describe("placeProbedCorners", () => {
+  const corner = (key: string, plateId = "plate"): ProbedCorner => ({
+    key,
+    plateId,
+    deviceId: null,
+    corner: "back-left",
+    found: [-189.611, -97.772],
+    height: 5,
+  })
+
+  test("each corner is set once, through the workspace, and says what became of it", () => {
+    const placed = new Set<string>()
+    const sent: string[] = []
+    const dispatch = (command: WorkspaceCommand) => {
+      sent.push((command as { plateId: string }).plateId)
+      return sent.length === 1
+        ? ({ ok: true, value: null } as const)
+        : ({ ok: false, error: "no" } as const)
+    }
+    const pending = [corner("a"), corner("b"), corner("c", "gone")]
+    const kinds = placeProbedCorners(
+      pending,
+      placed,
+      () => [plate()],
+      dispatch
+    ).map((p) => p.kind)
+    expect(kinds).toEqual(["placed", "refused", "gone"])
+    expect(sent).toEqual(["plate", "plate"])
+    expect(
+      placeProbedCorners(pending, placed, () => [plate()], dispatch)
+    ).toEqual([])
   })
 })

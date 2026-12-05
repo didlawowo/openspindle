@@ -21,7 +21,9 @@ export function withProbedStock(
   if (!stock) return fail("The plate has no stock to place.")
   const [inX, inY] = cornerInward(corner)
   // The corner is the stock's minimum where the stock lies towards plus from it.
+  // Stryker disable next-line EqualityOperator -- cornerInward gives only 1 or -1
   const minX = inX > 0 ? at[0] : at[0] - stock.width
+  // Stryker disable next-line EqualityOperator -- cornerInward gives only 1 or -1
   const minY = inY > 0 ? at[1] : at[1] - stock.depth
   const moved = moveSetupItem(setup, { kind: "stock" }, [
     toMicrometre(minX - stockAnchor[0]),
@@ -29,6 +31,7 @@ export function withProbedStock(
     0,
   ])
   // A thickness at or under what the stock rests on is no measurement of it: the place stays.
+  // Stryker disable next-line ConditionalExpression,LogicalOperator -- a stock is never fixed, so it moves; !(height > 0) also covers null
   if (!moved.ok || height === null || !(height > 0)) return moved
   return ok(
     withStockChange(moved.value, {

@@ -7,6 +7,7 @@ import {
 } from "@/domain/probing/tasks/origin/result"
 import { boundTools } from "@/domain/tools/tool-table"
 import type { WorkspaceCommand } from "@/domain/workspace/workspace"
+import type { Result } from "@/domain/primitives"
 import { runStages, stageHeight } from "./run-stages"
 import type { OperationStage } from "./run-stages"
 import type { JobSubject, JobView } from "./job-view"
@@ -41,6 +42,7 @@ function probedCorner(
     return null
   const probeId = boundTools(subject.plate, operation).get(source.probe)
   const ball =
+    // Stryker disable next-line OptionalChaining -- a job's subject always carries its tools
     subject.tools?.find((tool) => tool.id === probeId)?.diameter ?? null
   if (ball === null) return null
   const result = originResult(source.params, ball, contacts.contacts)
@@ -90,6 +92,7 @@ export function probedStockCommand(
   const plate = plates.find((item) => item.id === probed.plateId)
   if (!plate || plate.setup.deviceId !== probed.deviceId) return null
   const bed = bedPositionOf(plate, [probed.found[0], probed.found[1], 0])
+  // Stryker disable next-line ConditionalExpression -- every kit has a firmware model that places it
   if (!bed) return null
   return {
     type: "plate.probedStock",
@@ -112,4 +115,35 @@ export function pendingProbedCorners(
   const { operations } = runStages(view, view.session)
   if (!operations) return []
   return probedCorners(view.job.id, operations, view.session, placed)
+}
+
+/** What placing a probed corner did: the stock set, with its thickness or not, or why not. */
+export type ProbedPlacement =
+  | { readonly kind: "placed"; readonly corner: ProbedCorner }
+  | { readonly kind: "gone"; readonly corner: ProbedCorner }
+  | {
+      readonly kind: "refused"
+      readonly corner: ProbedCorner
+      readonly error: string
+    }
+
+/**
+ * Sets each pending corner's stock once, in order, through `dispatch` (the workspace's single
+ * writer), marking it `placed` first so that a corner is never set twice.
+ */
+export function placeProbedCorners(
+  pending: readonly ProbedCorner[],
+  placed: Set<string>,
+  plates: () => readonly Plate[],
+  dispatch: (command: WorkspaceCommand) => Result<unknown>
+): ProbedPlacement[] {
+  return pending.flatMap((corner): ProbedPlacement[] => {
+    if (placed.has(corner.key)) return []
+    placed.add(corner.key)
+    const command = probedStockCommand(plates(), corner)
+    if (!command) return [{ kind: "gone", corner }]
+    const result = dispatch(command)
+    if (!result.ok) return [{ kind: "refused", corner, error: result.error }]
+    return [{ kind: "placed", corner }]
+  })
 }

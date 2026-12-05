@@ -27,9 +27,7 @@ describe("fake ATC actuator", () => {
 
   it("boots unhomed, parses ids and reports exact replies", () => {
     const b = new FakeAtcActuator()
-    expect(b.greeting()).toBe(
-      "HELLO atc-z1 fw=sim reset=poweron state=UNHOMED"
-    )
+    expect(b.greeting()).toBe("HELLO atc-z1 fw=sim reset=poweron state=UNHOMED")
     expect(b.receive("STATUS", 0)).toEqual([`DONE - STATUS ${unhomed}`])
     expect(b.receive("00012\tping", 0)).toEqual([
       "DONE 00012 PING atc-z1 fw=sim",

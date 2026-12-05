@@ -289,8 +289,7 @@ export class FakeAtcActuator {
       Math.max(0, (now - m.start) / (m.end - m.start))
     )
     this.pos = Math.round(m.from + (m.to - m.from) * progress)
-    this.physical =
-      m.physicalFrom + (m.physicalTo - m.physicalFrom) * progress
+    this.physical = m.physicalFrom + (m.physicalTo - m.physicalFrom) * progress
     if (now < m.end) return []
     if (m.reboot) {
       this.rebooted = true

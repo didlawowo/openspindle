@@ -8,6 +8,7 @@ import type { WorkspaceCommand } from "@/domain/workspace/workspace"
 import {
   pendingProbedCorners,
   placeProbedCorners,
+  placementMessage,
   probedCorners,
   probedStockCommand,
 } from "./probed-stock"
@@ -155,10 +156,23 @@ describe("probedCorners", () => {
     expect(found.height).toBeNull()
   })
 
+  test("a window's running job gives its done corners not yet placed, keyed by job and operation", () => {
+    const view = {
+      kind: "running",
+      job: { id: "job" },
+      session: subject(),
+    } as unknown as JobView
+    const stagesOf = () => ({ operations: [stage("corner")] })
+    const pending = (placed: Set<string>) =>
+      pendingProbedCorners(view, placed, stagesOf as never).map(
+        ({ key }) => key
+      )
+    expect(pending(new Set())).toEqual(["job:corner"])
+    expect(pending(new Set(["job:corner"]))).toEqual([])
+  })
+
   test("without a job this window ran, nothing is pending", () => {
-    expect(
-      pendingProbedCorners({ kind: "idle" }, new Set())
-    ).toEqual([])
+    expect(pendingProbedCorners({ kind: "idle" }, new Set())).toEqual([])
     const unseen = { kind: "running", session: null } as unknown as JobView
     expect(pendingProbedCorners(unseen, new Set())).toEqual([])
   })
@@ -239,5 +253,36 @@ describe("placeProbedCorners", () => {
     expect(
       placeProbedCorners(pending, placed, () => [plate()], dispatch)
     ).toEqual([])
+  })
+})
+
+describe("placementMessage", () => {
+  const corner = (height: number | null): ProbedCorner => ({
+    key: "job:corner",
+    plateId: "plate",
+    deviceId: null,
+    corner: "back-left",
+    found: [0, 0],
+    height,
+  })
+
+  test("the toast gives the measured thickness, or that it was not measured, or why it failed", () => {
+    expect(placementMessage({ kind: "placed", corner: corner(5) })).toEqual({
+      level: "success",
+      key: "probe3d.stockPlaced",
+      height: 5,
+    })
+    expect(placementMessage({ kind: "placed", corner: corner(null) })).toEqual({
+      level: "success",
+      key: "probe3d.stockPlacedUnmeasured",
+    })
+    expect(
+      placementMessage({ kind: "refused", corner: corner(5), error: "no" })
+    ).toEqual({
+      level: "error",
+      key: "probe3d.stockNotPlaced",
+      description: "no",
+    })
+    expect(placementMessage({ kind: "gone", corner: corner(5) })).toBeNull()
   })
 })

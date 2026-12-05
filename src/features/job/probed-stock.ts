@@ -109,10 +109,11 @@ export function probedStockCommand(
  */
 export function pendingProbedCorners(
   view: JobView,
-  placed: ReadonlySet<string>
+  placed: ReadonlySet<string>,
+  stagesOf: typeof runStages = runStages
 ): ProbedCorner[] {
   if (view.kind === "idle" || !view.session) return []
-  const { operations } = runStages(view, view.session)
+  const { operations } = stagesOf(view, view.session)
   if (!operations) return []
   return probedCorners(view.job.id, operations, view.session, placed)
 }
@@ -146,4 +147,35 @@ export function placeProbedCorners(
     if (!result.ok) return [{ kind: "refused", corner, error: result.error }]
     return [{ kind: "placed", corner }]
   })
+}
+
+/** What the user is told of a placement: a toast's level, its text and values; null for none. */
+export type PlacementMessage = {
+  readonly level: "success" | "error"
+  readonly key:
+    | "probe3d.stockPlaced"
+    | "probe3d.stockPlacedUnmeasured"
+    | "probe3d.stockNotPlaced"
+  readonly height?: number
+  readonly description?: string
+}
+
+/**
+ * The toast a placement gives: the measured thickness, or that it was not measured, or why the
+ * workspace refused it; none for a plate gone or set up for another device, which the log notes.
+ */
+export function placementMessage(
+  placement: ProbedPlacement
+): PlacementMessage | null {
+  if (placement.kind === "gone") return null
+  if (placement.kind === "refused")
+    return {
+      level: "error",
+      key: "probe3d.stockNotPlaced",
+      description: placement.error,
+    }
+  const { height } = placement.corner
+  if (height === null)
+    return { level: "success", key: "probe3d.stockPlacedUnmeasured" }
+  return { level: "success", key: "probe3d.stockPlaced", height }
 }

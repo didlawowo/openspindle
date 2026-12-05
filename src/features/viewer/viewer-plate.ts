@@ -10,6 +10,8 @@ import { toolShape } from "@/domain/tools/tool-shape"
 import type { Tool } from "@/domain/tools/tool"
 import { anchorDisplayName, bedAnchors } from "@/domain/anchors/stored-anchors"
 import { machineProgram } from "@/app/workspace/machine-program"
+import { rackBoxes } from "@/domain/fixtures/rack-diagnostics"
+import { kitForPlate } from "@/domain/fixtures/catalog"
 
 /** How a run's tool is drawn: its 3D model, or else its shape. */
 type ToolLook = Pick<ViewerToolRun, "shape" | "model">
@@ -110,6 +112,7 @@ export function toViewerPlate(
     })),
     ...(anchors ? { anchorSetup: anchors } : {}),
     fixtures: plate.setup.fixtures,
+    rackBoxes: rackBoxes(plate.setup, kitForPlate(plate)),
     deviceId: plate.setup.deviceId,
   }
   viewerPlates.set(plate, { viewerPlate, library })

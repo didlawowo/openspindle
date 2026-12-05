@@ -1,6 +1,8 @@
-import { useWorkspace,
+import {
+  useWorkspace,
   plateIndex,
-  useWorkspaceStore } from "@/app/workspace/workspace-context"
+  useWorkspaceStore,
+} from "@/app/workspace/workspace-context"
 import { plateReach } from "@/domain/probing/tasks/origin/reach"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"

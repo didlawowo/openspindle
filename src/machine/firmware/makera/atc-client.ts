@@ -53,6 +53,8 @@ export class AtcClient {
   private pending: Pending | null = null
   private parameters = new Map<string, number>()
   private settings: AtcSettings | null = null
+  private initialStatus = false
+  private uncertain = false
   private current: AtcLinkState = {
     connected: false,
     status: null,
@@ -107,9 +109,9 @@ export class AtcClient {
     }
   }
 
-  private ask(verb: Query["verb"]) {
+  private ask(verb: Query["verb"], sentAt = this.clock.now()) {
     const id = this.id()
-    this.query = { id, verb, sentAt: this.clock.now() }
+    this.query = { id, verb, sentAt }
     this.send(id, verb)
   }
 
@@ -121,6 +123,7 @@ export class AtcClient {
     if (!this.live) return
     const now = this.clock.now()
     if (this.pending && now >= this.pending.expiresAt) {
+      this.uncertain = true
       this.fail("The actuator did not confirm the command.")
     }
     if (this.query && now - this.query.sentAt >= QUERY_TIMEOUT_MS) {
@@ -133,7 +136,7 @@ export class AtcClient {
       this.ask("STATUS")
     // A pending STATUS reply must not suppress the heartbeat during a move.
     else if (this.pending && this.query?.verb === "STATUS")
-      this.ask("STATUS")
+      this.ask("STATUS", this.query.sentAt)
     if (this.live) this.schedule()
   }
 
@@ -142,6 +145,8 @@ export class AtcClient {
     this.query = null
     this.parameters.clear()
     this.settings = null
+    this.initialStatus = true
+    this.uncertain = false
     if (reboot) this.fail("The actuator rebooted; its position is lost.")
     this.patch({
       connected: true,
@@ -155,9 +160,10 @@ export class AtcClient {
     if (!this.live) return "Connect the actuator first."
     if (action === "STOP") return null
     if (this.pending) return "An actuator command is in progress."
+    if (this.uncertain) return "Stop the actuator before using this control."
     const { status, positionLost } = this.current
     if (!status || !this.settings) return "Waiting for actuator status."
-    if (positionLost && action !== "HOME" && action !== "CLEAR")
+    if (positionLost && action === "OPEN")
       return "Home the actuator before using this control."
     return actionReason(action, status, this.settings)
   }
@@ -255,6 +261,7 @@ export class AtcClient {
         pending.action !== "CLEAR" &&
         !pending.acknowledged
       ) {
+        this.uncertain = true
         this.fail("The actuator did not acknowledge the move.")
         return
       }
@@ -285,14 +292,22 @@ export class AtcClient {
           this.disconnected("Invalid actuator status.")
           return
         }
-        this.patch({ status })
+        if (this.initialStatus) {
+          this.initialStatus = false
+          this.patch({
+            status,
+            positionLost: status.state !== "CLOSED" && status.state !== "OPEN",
+          })
+        } else this.patch({ status })
         const pending = this.pending
         if (!pending?.done) return
         if (!verifiesAction(pending.action, status, this.settings)) {
+          this.uncertain = true
           this.fail("Actuator telemetry did not confirm the command.")
           return
         }
         this.pending = null
+        this.uncertain = false
         this.patch({
           pending: null,
           positionLost: pending.action === "STOP" || pending.action === "CLEAR",

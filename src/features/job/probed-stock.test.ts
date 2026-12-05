@@ -169,7 +169,9 @@ describe("probedStockCommand", () => {
 
   test("only the plate the corner was probed on is placed", () => {
     const other = plate(null, "other")
-    expect(probedStockCommand([other, plate()], probed)?.plateId).toBe("plate")
+    expect(probedStockCommand([other, plate()], probed)).toMatchObject({
+      plateId: "plate",
+    })
   })
 
   test("a plate gone, or set up since for another device, is left as it is", () => {

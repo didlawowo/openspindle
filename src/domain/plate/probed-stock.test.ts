@@ -70,7 +70,10 @@ describe("withProbedStock", () => {
   })
 
   test("a stock away from Y 0 moves by the gap to the corner found", () => {
-    const away = { ...setup(), stockAnchor: [3.7, 30, 0] as const }
+    const away = {
+      ...setup(),
+      stockAnchor: [3.7, 30, 0] as [number, number, number],
+    }
     expect(
       placed(withProbedStock(away, "front-left", [1, 2], null)).stockAnchor
     ).toEqual([1, 2, 0])

@@ -25,7 +25,7 @@ function connect(port: number) {
   }
 }
 
-it("serves fragmented and batched lines, resets and stops on disconnect", async () => {
+it("frames lines, resets and stops on disconnect", async () => {
   const server = await serveAtc(0, "none")
   const first = connect(server.port)
   const second = connect(server.port)
@@ -52,7 +52,9 @@ it("serves fragmented and batched lines, resets and stops on disconnect", async 
       next.socket.write("5 STATUS\n")
       first.socket.destroy()
       expect(await next.read(1)).toEqual([
-        expect.stringMatching(/^DONE 5 STATUS state=UNHOMED .* motor=off fault=none$/),
+        expect.stringMatching(
+          /^DONE 5 STATUS state=UNHOMED .* motor=off fault=none$/
+        ),
       ])
     } finally {
       next.socket.destroy()

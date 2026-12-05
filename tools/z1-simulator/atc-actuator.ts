@@ -85,8 +85,7 @@ export function configError(p: Settings): string {
     return "open_steps<=home_overtravel+switch_clear_steps"
   if (p.home_backoff_max > clear)
     return "home_backoff_max>home_overtravel+switch_clear_steps"
-  if (p.home_max_steps > 2 * p.open_steps)
-    return "home_max_steps>2*open_steps"
+  if (p.home_max_steps > 2 * p.open_steps) return "home_max_steps>2*open_steps"
   return ""
 }
 
@@ -197,9 +196,9 @@ export class FakeAtcActuator {
       const backoff = this.home()
         ? Math.min(p.home_backoff_max, p.home_overtravel + 1)
         : 0
+      const approach = Math.abs(this.physical + backoff - p.home_overtravel)
       duration =
-        (1000 * (backoff + Math.abs(this.physical + backoff - p.home_overtravel))) /
-          homeSpeed +
+        (1000 * (backoff + approach)) / homeSpeed +
         travelMs(p.home_overtravel, p.speed, p.accel)
       if (
         this.injection === "home-stuck" ||
@@ -302,7 +301,8 @@ export class FakeAtcActuator {
       return this.fail(m.id, "POSITION_LOST")
     this.move = null
     this.state = m.verb === "OPEN" ? "OPEN" : "CLOSED"
-    if (this.state === "CLOSED" && this.settings.idle_disable) this.motor = false
+    if (this.state === "CLOSED" && this.settings.idle_disable)
+      this.motor = false
     return [`DONE ${m.id} ${m.verb} pos=${this.pos}`]
   }
 
@@ -406,7 +406,8 @@ export class FakeAtcActuator {
           const bad = configError(p)
           if (bad) return err(`BAD_CONFIG ${bad}`)
         }
-        if (verb === "HOME" && this.openSensor()) return err("OPEN_SENSOR_ACTIVE")
+        if (verb === "HOME" && this.openSensor())
+          return err("OPEN_SENSOR_ACTIVE")
         if (verb === "OPEN" && !this.home())
           return this.fail(id, "POSITION_LOST")
         return this.start(id, verb, now)

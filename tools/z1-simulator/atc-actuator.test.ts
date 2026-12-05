@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest"
 import { FakeAtcActuator, travelMs } from "./atc-actuator.ts"
 import type { AtcFault } from "./atc-actuator.ts"
 
-const closed = "state=CLOSED pos=0 target=0 home=1 open_sensor=0 motor=off fault=none"
-const unhomed = "state=UNHOMED pos=0 target=0 home=1 open_sensor=0 motor=off fault=none"
-const opened = "state=OPEN pos=800 target=800 home=0 open_sensor=0 motor=on fault=none"
+const closed =
+  "state=CLOSED pos=0 target=0 home=1 open_sensor=0 motor=off fault=none"
+const unhomed =
+  "state=UNHOMED pos=0 target=0 home=1 open_sensor=0 motor=off fault=none"
+const opened =
+  "state=OPEN pos=800 target=800 home=0 open_sensor=0 motor=on fault=none"
 
 function homed(fault: AtcFault = "none") {
   const board = new FakeAtcActuator(fault)
@@ -28,7 +31,9 @@ describe("fake ATC actuator", () => {
       "HELLO atc-z1 fw=sim reset=poweron state=UNHOMED"
     )
     expect(b.receive("STATUS", 0)).toEqual([`DONE - STATUS ${unhomed}`])
-    expect(b.receive("00012\tping", 0)).toEqual(["DONE 00012 PING atc-z1 fw=sim"])
+    expect(b.receive("00012\tping", 0)).toEqual([
+      "DONE 00012 PING atc-z1 fw=sim",
+    ])
     expect(b.receive("  ", 0)).toEqual([])
     expect(b.receive("7", 0)).toEqual(["ERR 7 BAD_ARGUMENT missing command"])
     expect(b.receive("1234567890 PING", 0)).toEqual([
@@ -43,7 +48,9 @@ describe("fake ATC actuator", () => {
     expect(b.receive("987654321 PING", 0)).toEqual([
       "DONE 987654321 PING atc-z1 fw=sim",
     ])
-    expect(b.receive("ping".padEnd(96), 0)).toEqual(["DONE - PING atc-z1 fw=sim"])
+    expect(b.receive("ping".padEnd(96), 0)).toEqual([
+      "DONE - PING atc-z1 fw=sim",
+    ])
     expect(b.receive("ping".padEnd(97), 0)).toEqual(["ERR - LINE_TOO_LONG"])
     expect(b.receive("5 bogus", 0)).toEqual(["ERR 5 UNKNOWN_COMMAND BOGUS"])
     expect(b.receive("6 OPEN", 0)).toEqual(["ERR 6 NOT_HOMED UNHOMED"])
@@ -51,14 +58,24 @@ describe("fake ATC actuator", () => {
     expect(b.receive("8 CLEAR", 0)).toEqual(["DONE 8 CLEAR state=UNHOMED"])
   })
 
-  it("moves asynchronously, reports telemetry and refuses other commands", () => {
+  it("moves asynchronously and refuses other commands", () => {
     const b = new FakeAtcActuator()
     expect(b.receive("1 HOME", 0)).toEqual(["ACK 1 HOME"])
     expect(b.receive("2 STATUS", 1)).toEqual([
       "DONE 2 STATUS state=HOMING pos=0 target=0 home=1 open_sensor=0 motor=on fault=none",
     ])
     expect(b.receive("3 PING", 1)).toEqual(["DONE 3 PING atc-z1 fw=sim"])
-    for (const verb of ["HOME", "OPEN", "CLOSE", "CLEAR", "GET", "SET speed 12", "SAVE", "DEFAULTS", "BOGUS"]) {
+    for (const verb of [
+      "HOME",
+      "OPEN",
+      "CLOSE",
+      "CLEAR",
+      "GET",
+      "SET speed 12",
+      "SAVE",
+      "DEFAULTS",
+      "BOGUS",
+    ]) {
       expect(b.receive(`4 ${verb}`, 1)).toEqual(["ERR 4 BUSY HOMING"])
     }
     expect(b.receive("5 STATUS", 197)).toEqual([
@@ -114,7 +131,9 @@ describe("fake ATC actuator", () => {
       "DONE 4 STATUS state=UNHOMED pos=400 target=400 home=0 open_sensor=0 motor=off fault=none",
     ])
     expect(b.tick(2000)).toEqual([])
-    expect(b.receive("5 STOP", 2000)).toEqual(["DONE 5 STOP was=idle state=UNHOMED"])
+    expect(b.receive("5 STOP", 2000)).toEqual([
+      "DONE 5 STOP was=idle state=UNHOMED",
+    ])
     expect(b.receive("6 HOME", 2000)).toEqual(["ACK 6 HOME"])
     expect(b.tick(4000)).toEqual(["DONE 6 HOME pos=0"])
     expect(b.receive("7 OPEN", 4000)).toEqual(["ACK 7 OPEN"])
@@ -123,7 +142,7 @@ describe("fake ATC actuator", () => {
     expect(b.receive("8 STATUS", 5000)).toEqual([`DONE 8 STATUS ${unhomed}`])
   })
 
-  it("reports all defaults and validates settings, preserves wiring and saved values", () => {
+  it("validates settings and preserves saved values", () => {
     const b = homed()
     expect(b.receive("1 GET", 200)).toEqual([
       "PARAM open_steps=800 default=800 min=1 max=200000",
@@ -145,41 +164,80 @@ describe("fake ATC actuator", () => {
       "DONE 1 GET",
     ])
     expect(b.receive("2 GET speed", 200)).toEqual(["DONE 2 GET speed=1600"])
-    expect(b.receive("3 GET constructor", 200)).toEqual(["ERR 3 UNKNOWN_PARAM constructor"])
-    expect(b.receive("4 SET", 200)).toEqual(["ERR 4 BAD_ARGUMENT usage: SET <key> <value>"])
-    expect(b.receive("5 SET speed", 200)).toEqual(["ERR 5 BAD_ARGUMENT usage: SET <key> <value>"])
-    expect(b.receive("6 SET invalid 1", 200)).toEqual(["ERR 6 UNKNOWN_PARAM invalid"])
+    expect(b.receive("3 GET constructor", 200)).toEqual([
+      "ERR 3 UNKNOWN_PARAM constructor",
+    ])
+    expect(b.receive("4 SET", 200)).toEqual([
+      "ERR 4 BAD_ARGUMENT usage: SET <key> <value>",
+    ])
+    expect(b.receive("5 SET speed", 200)).toEqual([
+      "ERR 5 BAD_ARGUMENT usage: SET <key> <value>",
+    ])
+    expect(b.receive("6 SET invalid 1", 200)).toEqual([
+      "ERR 6 UNKNOWN_PARAM invalid",
+    ])
     for (const value of ["9", "20001", "10.5", "1e2", "abc"]) {
       expect(b.receive(`7 SET speed ${value}`, 200)).toEqual([
         "ERR 7 OUT_OF_RANGE speed range=10..20000",
       ])
     }
     for (const value of [10, 20000, 800]) {
-      expect(b.receive(`8 SET speed ${value}`, 200)).toEqual([`DONE 8 SET speed=${value}`])
+      expect(b.receive(`8 SET speed ${value}`, 200)).toEqual([
+        `DONE 8 SET speed=${value}`,
+      ])
     }
     expect(b.receive("9 STATUS", 200)).toEqual([`DONE 9 STATUS ${closed}`])
-    for (const key of ["dir_invert", "ena_on_level", "home_active_level", "open_sensor_enabled", "open_sensor_active_level"]) {
-      expect(b.receive(`10 SET ${key} 1`, 200)).toEqual([`DONE 10 SET ${key}=1`])
+    for (const key of [
+      "dir_invert",
+      "ena_on_level",
+      "home_active_level",
+      "open_sensor_enabled",
+      "open_sensor_active_level",
+    ]) {
+      expect(b.receive(`10 SET ${key} 1`, 200)).toEqual([
+        `DONE 10 SET ${key}=1`,
+      ])
     }
     expect(b.receive("11 STATUS", 200)).toEqual([`DONE 11 STATUS ${unhomed}`])
     expect(b.receive("12 SAVE", 200)).toEqual(["DONE 12 SAVE"])
-    expect(b.receive("13 SET speed 1000", 200)).toEqual(["DONE 13 SET speed=1000"])
-    expect(b.receive("14 DEFAULTS", 200)).toEqual(["DONE 14 DEFAULTS wiring kept, not saved"])
+    expect(b.receive("13 SET speed 1000", 200)).toEqual([
+      "DONE 13 SET speed=1000",
+    ])
+    expect(b.receive("14 DEFAULTS", 200)).toEqual([
+      "DONE 14 DEFAULTS wiring kept, not saved",
+    ])
     expect(b.receive("15 GET speed", 200)).toEqual(["DONE 15 GET speed=1600"])
-    for (const key of ["dir_invert", "ena_on_level", "home_active_level", "open_sensor_enabled", "open_sensor_active_level"]) {
+    for (const key of [
+      "dir_invert",
+      "ena_on_level",
+      "home_active_level",
+      "open_sensor_enabled",
+      "open_sensor_active_level",
+    ]) {
       expect(b.receive(`16 GET ${key}`, 200)).toEqual([`DONE 16 GET ${key}=1`])
     }
-    expect(b.reset()).toEqual(["HELLO atc-z1 fw=sim reset=external state=UNHOMED"])
+    expect(b.reset()).toEqual([
+      "HELLO atc-z1 fw=sim reset=external state=UNHOMED",
+    ])
     expect(b.receive("17 GET speed", 200)).toEqual(["DONE 17 GET speed=800"])
     expect(b.receive("18 SET debug 1", 200)).toEqual(["DONE 18 SET debug=1"])
-    expect(b.receive("19 PING", 200)).toEqual(["# cmd id=19 verb=PING", "DONE 19 PING atc-z1 fw=sim"])
-    expect(b.receive("20 SET debug 0", 200)).toEqual(["# cmd id=20 verb=SET", "DONE 20 SET debug=0"])
+    expect(b.receive("19 PING", 200)).toEqual([
+      "# cmd id=19 verb=PING",
+      "DONE 19 PING atc-z1 fw=sim",
+    ])
+    expect(b.receive("20 SET debug 0", 200)).toEqual([
+      "# cmd id=20 verb=SET",
+      "DONE 20 SET debug=0",
+    ])
     expect(b.receive("21 PING", 200)).toEqual(["DONE 21 PING atc-z1 fw=sim"])
   })
 
   it.each([
     ["open_steps 100", "open_steps<=home_overtravel+switch_clear_steps"],
-    ["home_backoff_max 101", "home_backoff_max>home_overtravel+switch_clear_steps"],
+    [
+      "home_backoff_max 101",
+      "home_backoff_max>home_overtravel+switch_clear_steps",
+    ],
     ["home_max_steps 1601", "home_max_steps>2*open_steps"],
   ])("rejects inconsistent travel: %s", (setting, reason) => {
     const b = homed()
@@ -210,31 +268,48 @@ describe("fake ATC actuator", () => {
     expect(b.receive("5 STATUS", 2100)).toEqual([
       "DONE 5 STATUS state=OPEN pos=800 target=800 home=0 open_sensor=1 motor=on fault=none",
     ])
-    expect(b.receive("6 STOP", 2100)).toEqual(["DONE 6 STOP was=idle state=UNHOMED"])
+    expect(b.receive("6 STOP", 2100)).toEqual([
+      "DONE 6 STOP was=idle state=UNHOMED",
+    ])
     expect(b.receive("7 HOME", 2100)).toEqual(["ERR 7 OPEN_SENSOR_ACTIVE"])
   })
 
   it.each([
     ["home-missing", 3000, -1200, "HOME_NOT_FOUND"],
     ["home-stuck", 250, 100, "SWITCH_STUCK"],
-  ] as const)("injects %s and keeps faults latched", (injection, duration, pos, code) => {
-    const b = new FakeAtcActuator(injection)
-    expect(b.receive("1 HOME", 0)).toEqual(["ACK 1 HOME"])
-    expect(b.tick(duration - 1)).toEqual([])
-    expect(b.tick(duration)).toEqual([`ERR 1 ${code} pos=${pos}`, `EVT FAULT ${code}`])
-    expect(b.tick(duration + 1)).toEqual([])
-    expect(b.receive("2 HOME", duration)).toEqual([`ERR 2 FAULTED ${code}`])
-    expect(b.receive("3 OPEN", duration)).toEqual([`ERR 3 FAULTED ${code}`])
-    expect(b.receive("4 CLOSE", duration)).toEqual([`ERR 4 FAULTED ${code}`])
-    expect(b.receive("5 STOP", duration)).toEqual(["DONE 5 STOP was=idle state=FAULT"])
-    expect(b.receive("6 CLEAR", duration)).toEqual(["DONE 6 CLEAR state=UNHOMED"])
-  })
+  ] as const)(
+    "injects %s and keeps faults latched",
+    (injection, duration, pos, code) => {
+      const b = new FakeAtcActuator(injection)
+      expect(b.receive("1 HOME", 0)).toEqual(["ACK 1 HOME"])
+      expect(b.tick(duration - 1)).toEqual([])
+      expect(b.tick(duration)).toEqual([
+        `ERR 1 ${code} pos=${pos}`,
+        `EVT FAULT ${code}`,
+      ])
+      expect(b.tick(duration + 1)).toEqual([])
+      expect(b.receive("2 HOME", duration)).toEqual([`ERR 2 FAULTED ${code}`])
+      expect(b.receive("3 OPEN", duration)).toEqual([`ERR 3 FAULTED ${code}`])
+      expect(b.receive("4 CLOSE", duration)).toEqual([`ERR 4 FAULTED ${code}`])
+      expect(b.receive("5 STOP", duration)).toEqual([
+        "DONE 5 STOP was=idle state=FAULT",
+      ])
+      expect(b.receive("6 CLEAR", duration)).toEqual([
+        "DONE 6 CLEAR state=UNHOMED",
+      ])
+    }
+  )
 
   it("detects a home switch that disappears before OPEN without ACK", () => {
     const b = homed()
     b.setFault("home-missing")
-    expect(b.receive("2 OPEN", 1000)).toEqual(["ERR 2 POSITION_LOST pos=0", "EVT FAULT POSITION_LOST"])
-    expect(b.receive("3 SET dir_invert 1", 1000)).toEqual(["DONE 3 SET dir_invert=1"])
+    expect(b.receive("2 OPEN", 1000)).toEqual([
+      "ERR 2 POSITION_LOST pos=0",
+      "EVT FAULT POSITION_LOST",
+    ])
+    expect(b.receive("3 SET dir_invert 1", 1000)).toEqual([
+      "DONE 3 SET dir_invert=1",
+    ])
     expect(b.receive("4 STATUS", 1000)).toEqual([
       "DONE 4 STATUS state=FAULT pos=0 target=0 home=0 open_sensor=0 motor=off fault=POSITION_LOST",
     ])
@@ -245,7 +320,10 @@ describe("fake ATC actuator", () => {
     expect(b.receive("2 OPEN", 1000)).toEqual(["ACK 2 OPEN"])
     expect(b.tick(1900)).toEqual(["DONE 2 OPEN pos=800"])
     expect(b.receive("3 CLOSE", 2000)).toEqual(["ACK 3 CLOSE"])
-    expect(b.tick(3000)).toEqual(["ERR 3 POSITION_LOST pos=121", "EVT FAULT POSITION_LOST"])
+    expect(b.tick(3000)).toEqual([
+      "ERR 3 POSITION_LOST pos=121",
+      "EVT FAULT POSITION_LOST",
+    ])
   })
 
   it.each(["lost-steps", "open-not-confirmed"] as const)(
@@ -269,20 +347,32 @@ describe("fake ATC actuator", () => {
     overtravel.receive("SET open_sensor_enabled 1", 0)
     overtravel.receive("1 HOME", 0)
     expect(overtravel.tick(1999)).toEqual([])
-    expect(overtravel.tick(2000)).toEqual(["ERR 1 OVERTRAVEL pos=800", "EVT FAULT OVERTRAVEL"])
+    expect(overtravel.tick(2000)).toEqual([
+      "ERR 1 OVERTRAVEL pos=800",
+      "EVT FAULT OVERTRAVEL",
+    ])
     const timeout = new FakeAtcActuator("move-timeout")
     timeout.receive("1 HOME", 0)
     expect(timeout.tick(3197)).toEqual([])
-    expect(timeout.tick(3198)).toEqual(["ERR 1 MOVE_TIMEOUT pos=0", "EVT FAULT MOVE_TIMEOUT"])
-    expect(new FakeAtcActuator("save-failed").receive("1 SAVE", 0)).toEqual(["ERR 1 SAVE_FAILED"])
+    expect(timeout.tick(3198)).toEqual([
+      "ERR 1 MOVE_TIMEOUT pos=0",
+      "EVT FAULT MOVE_TIMEOUT",
+    ])
+    expect(new FakeAtcActuator("save-failed").receive("1 SAVE", 0)).toEqual([
+      "ERR 1 SAVE_FAILED",
+    ])
     const reboot = new FakeAtcActuator("reboot-mid-move")
     reboot.receive("SET speed 1000", 0)
     reboot.receive("SAVE", 0)
     reboot.receive("SET speed 2000", 0)
     expect(reboot.receive("1 HOME", 0)).toEqual(["ACK 1 HOME"])
-    expect(reboot.tick(1000)).toEqual(["HELLO atc-z1 fw=sim reset=external state=UNHOMED"])
+    expect(reboot.tick(1000)).toEqual([
+      "HELLO atc-z1 fw=sim reset=external state=UNHOMED",
+    ])
     expect(reboot.tick(2000)).toEqual([])
-    expect(reboot.receive("2 GET speed", 2000)).toEqual(["DONE 2 GET speed=1000"])
+    expect(reboot.receive("2 GET speed", 2000)).toEqual([
+      "DONE 2 GET speed=1000",
+    ])
     expect(reboot.receive("3 HOME", 2000)).toEqual(["ACK 3 HOME"])
     expect(reboot.tick(3000)).toEqual(["DONE 3 HOME pos=0"])
   })

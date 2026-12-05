@@ -74,6 +74,7 @@ describe("stageHeight", () => {
         null
       )
     ).toBeNull()
+    expect(stageHeight(stage([]), plate(0), "outside-corner", null)).toBeNull()
   })
 
   test("another routine, such as an inside corner, measures no thickness", () => {

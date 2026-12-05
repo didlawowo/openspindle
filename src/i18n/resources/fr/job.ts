@@ -104,7 +104,7 @@ export const frJob: UiResources["job"] = {
     stockTop: "Dessus de la matière",
     stockHeight: "Épaisseur mesurée",
     stockHeightUnmeasured:
-      "Aucune : la sonde n'a pas été mesurée au capteur d'outil dans ce travail",
+      "Aucune : pas de mesure de la sonde au capteur d'outil dans cette opération",
     grid: "Grille",
     measured: "Mesurés",
     range: "Écart",

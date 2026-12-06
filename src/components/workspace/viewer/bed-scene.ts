@@ -41,6 +41,8 @@ import { ViewerAssets } from "./viewer-assets"
 import type { ModelMeshes } from "./viewer-assets"
 import { applyViewLock } from "./view-lock"
 import { ViewerStage } from "./viewer-stage"
+import { RackView } from "./rack-view"
+import { layoutRack } from "../rack-viewer-layout"
 
 /** How far over the bed's top its picture is drawn, so the bed does not show through it. */
 const BED_PICTURE_LIFT = 0.05
@@ -192,6 +194,7 @@ export class BedScene {
   private readonly raycaster = new THREE.Raycaster()
   private readonly projected = new THREE.Vector3()
   private readonly views = new Map<string, PlateView>()
+  private readonly rackView = new RackView()
   private plates: readonly ViewerPlate[] = []
   private layout = layoutPlates([], this.emptyBed)
   /** Every plate on one bed, at its own coordinates, instead of one bed each. */
@@ -353,6 +356,8 @@ export class BedScene {
       next.some((plate, index) => previous[index]?.id !== plate.id)
     this.plates = next
     this.layout = layoutPlates(next, this.emptyBed, this.sharedBed)
+    this.rackView.update(layoutRack(next, this.layout.placements))
+    this.stage.scene.add(this.rackView.root)
     this.emptyGrid.visible = next.length === 0
     this.stage.canvas.removeAttribute("title")
     const ids = new Set(next.map((plate) => plate.id))
@@ -389,6 +394,7 @@ export class BedScene {
   setSharedBed(shared: boolean) {
     this.sharedBed = shared
     this.layout = layoutPlates(this.plates, this.emptyBed, shared)
+    this.rackView.update(layoutRack(this.plates, this.layout.placements))
     for (const placement of this.layout.placements) {
       const plate = this.plates[placement.index]
       this.views.get(plate.id)?.update(plate, placement)
@@ -606,6 +612,7 @@ export class BedScene {
     this.controls.dispose()
     for (const view of this.views.values()) view.dispose()
     this.views.clear()
+    this.rackView.clear()
     this.setBedPicture(null)
     this.solids.dispose()
     this.studio?.dispose()

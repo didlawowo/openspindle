@@ -38,18 +38,23 @@ describe("holds", () => {
   })
 
   test("upside down, a clamp still stands only under its bars", () => {
-    const flipped = clamp(0, [180, 0])
-    expect(holds(flipped, [flipped.min[0], flipped.min[1]])).toBe(true)
-    const turned = clamp(45, [180, 0])
-    expect(holds(turned, [turned.min[0] + 0.5, turned.min[1] + 0.5])).toBe(
-      false
-    )
-    expect(
-      holds(turned, [
-        (turned.min[0] + turned.max[0]) / 2,
-        (turned.min[1] + turned.max[1]) / 2,
-      ])
-    ).toBe(true)
+    for (const flip of [
+      [180, 0],
+      [0, 180],
+    ] as const) {
+      const flipped = clamp(0, [...flip])
+      expect(holds(flipped, [flipped.min[0], flipped.min[1]])).toBe(true)
+      const turned = clamp(45, [...flip])
+      expect(holds(turned, [turned.min[0] + 0.5, turned.min[1] + 0.5])).toBe(
+        false
+      )
+      expect(
+        holds(turned, [
+          (turned.min[0] + turned.max[0]) / 2,
+          (turned.min[1] + turned.max[1]) / 2,
+        ])
+      ).toBe(true)
+    }
   })
 
   test("a tilted clamp stands under its whole box, the safe side", () => {

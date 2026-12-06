@@ -110,6 +110,31 @@ describe("cornerHazards", () => {
     expect(landings([22, 30], [25, 115])).toEqual([])
   })
 
+  test("a start off the top is where the probe comes down on nothing", () => {
+    expect(cornerHazards(run([30, 30], {}, [10, 115]), stock, [], [])).toEqual([
+      { kind: "start-off", blocking: true, at: [10, 115, 5] },
+    ])
+  })
+
+  test("a piece standing raised gives its own thickness", () => {
+    const raised: Solid = {
+      name: "Brass",
+      min: [20, 30, 1],
+      max: [170, 130, 2.5],
+    }
+    expect(
+      cornerHazards(run([30, 30], { depth: 2 }), raised, [], []).map(
+        (hazard) => hazard.kind === "below-piece" && hazard.thickness
+      )
+    ).toEqual([1.5, 1.5])
+  })
+
+  test("a descent just the ball and the margin beyond the back side is clear", () => {
+    expect(cornerHazards(run([30, 22], {}, [35, 119]), stock, [], [])).toEqual(
+      []
+    )
+  })
+
   test("a depth to the piece's underside comes down onto what it rests on", () => {
     const brass: Solid = {
       name: "Brass",
@@ -183,6 +208,7 @@ describe("outOfTravel", () => {
     ])
     expect(outOfTravel(run([48, 30]), 3, travel)).toHaveLength(1)
     expect(outOfTravel(run([47, 30]), 3, travel)).toEqual([])
+    expect(outOfTravel(run([30, 73]), 3, travel)).toEqual([])
     const frontRight = (start: [number, number], distance: [number, number]) =>
       outOfTravel(run(distance, {}, start, "front-right"), 3, travel)
     expect(frontRight([160, 20], [28, 32])).toEqual([])
@@ -344,6 +370,111 @@ describe("plateReach", () => {
     expect(reach.piece).toBe(solid.name)
     expect(reach.hazards).toContainEqual(
       expect.objectContaining({ kind: "lands-on-piece", blocking: true })
+    )
+  })
+
+  /** The plate with top clamps at these bed positions, in this order. */
+  const withClamps = (
+    plate: Plate,
+    positions: readonly [number, number, number][]
+  ): Plate => {
+    const definition = kitForPlate(plate)
+      .definitions()
+      .find(({ name }) => /top clamp/i.test(name))!
+    const fixtures = positions.map((position) => ({
+      ...fixtureInstance(definition),
+      position: [...position] as [number, number, number],
+    }))
+    return { ...plate, setup: { ...plate.setup, fixtures } }
+  }
+
+  test("a corner coming down beside its own stock names nothing else", () => {
+    const plate = cornerPlate([35, 115], [16.5, 30])
+    expect(plateReach(plate, [plate], [probe])).toEqual([
+      {
+        operationId: "corner",
+        piece: STOCK,
+        hazards: [
+          expect.objectContaining({ kind: "lands-on-piece", blocking: false }),
+        ],
+      },
+    ])
+  })
+
+  test("the probe's ball is the one bound to the corner's probe, not the first tool", () => {
+    const cutter: Tool = {
+      ...probe,
+      id: "cutter",
+      kind: "end-mill",
+      diameter: 6,
+    }
+    const [reach] = plateReach(
+      cornerPlate([35, 115], [16.5, 30]),
+      [],
+      [cutter, probe]
+    )
+    expect(kinds([...reach.hazards])).toEqual(["lands-on-piece"])
+  })
+
+  test("a start off the stock without its probe's ball in the library is not checked", () => {
+    expect(plateReach(cornerPlate([-50, 115], [30, 30]), [], [])).toEqual([])
+    expect(
+      kinds([
+        ...plateReach(cornerPlate([-50, 115], [30, 30]), [], [probe])[0]
+          .hazards,
+      ])
+    ).toContain("start-off!")
+  })
+
+  test("a plate without stock or fixtures has nothing to probe, and one beside it nothing to hit", () => {
+    const bare = cornerPlate([35, 115], [30, 30])
+    const empty = { ...bare, setup: { ...bare.setup, stock: null } }
+    expect(plateReach(empty, [empty], [probe])).toEqual([])
+    const other = { ...empty, id: "other" }
+    expect(plateReach(bare, [bare, other], [probe])).toEqual([])
+  })
+
+  test("the probe coming down on the plate's own clamp beside the stock names the clamp", () => {
+    // The clamp's end bar stands under the X descent, 30 mm out from the start.
+    const plate = withClamps(cornerPlate([35, 115], [30, 30]), [
+      [-23.5, 115, 0],
+    ])
+    const [reach] = plateReach(plate, [plate], [probe])
+    expect(reach.piece).toBe(STOCK)
+    expect(reach.hazards).toEqual([
+      expect.objectContaining({
+        kind: "lands-on",
+        blocking: true,
+        name: "Top clamp",
+      }),
+    ])
+  })
+
+  test("of the pieces under the start, the tallest is the one probed", () => {
+    const start: [number, number] = [60.5, 74.5]
+    const plate = withClamps(cornerPlate(start, [2, 2]), [
+      [60, 80, 5],
+      [60, 80, 10],
+    ])
+    const [reach] = plateReach(plate, [plate], [probe])
+    expect(reach.piece).toBe("Top clamp 2")
+  })
+
+  test("a descent beyond the travel is reported at the depth below the piece's top", () => {
+    const plate = cornerPlate([35, 115], [30, 100])
+    const [operation] = plate.operations
+    if (
+      operation.source.kind !== "probing" ||
+      operation.source.task !== "origin"
+    )
+      throw new Error()
+    const { depth } = operation.source.params
+    const [reach] = plateReach(plate, [plate], [probe])
+    expect(reach.hazards).toContainEqual(
+      expect.objectContaining({
+        kind: "out-of-travel",
+        at: [35, 215, 5 - depth],
+      })
     )
   })
 

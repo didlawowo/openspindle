@@ -240,6 +240,7 @@ export function reachProblem(
   t: JobT
 ): string {
   const operation =
+    // Stryker disable next-line OptionalChaining,StringLiteral -- a reach comes from one of the plate's own operations
     plate.operations.find(({ id }) => id === reach.operationId)?.name ?? ""
   const values = {
     operation,

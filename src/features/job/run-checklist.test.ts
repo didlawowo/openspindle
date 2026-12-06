@@ -53,7 +53,10 @@ describe("the plates-clear check", () => {
 describe("the probe-clear check", () => {
   const corner = {
     ...plate,
-    operations: [{ id: "op", name: "Outside corner" }],
+    operations: [
+      { id: "first", name: "Facing" },
+      { id: "op", name: "Outside corner" },
+    ],
   }
   const at = [0, 0, 0]
   const check = (hazards: object[], piece = STOCK) =>
@@ -71,7 +74,14 @@ describe("the probe-clear check", () => {
     const clear = { plate, probeReach: [] } as unknown as RunContext
     expect(probeClear.show(clear, t)).toEqual({ status: "pass" })
     const none = { plate: null, probeReach: [] } as unknown as RunContext
-    expect(probeClear.show(none, t).status).toBe("pending")
+    expect(probeClear.show(none, t)).toEqual({
+      status: "pending",
+      reason: "Waits for a plate.",
+    })
+    expect(probeClear).toMatchObject({
+      id: "probe-clear",
+      label: "check.probeClear",
+    })
   })
 
   test("a hazard the model has hit blocks Run; one only near it warns", () => {

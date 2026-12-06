@@ -19,6 +19,7 @@ import { probingStart } from "./rules"
 export const PLACEMENT_MARGIN = 10
 
 /** The plate's own stock's name among the pieces: messages call it the stock, in their language. */
+// Stryker disable next-line StringLiteral -- a sentinel: every reader compares with STOCK itself
 export const STOCK = ""
 
 /** An Outside corner's run, in bed coordinates. */
@@ -70,6 +71,7 @@ const over = ([x, y]: Vec2, box: Solid, grow: number) =>
 
 /** How far a point lies inside a box's side along an axis, from the side the descent faces. */
 function inset(start: Vec2, descent: Vec2, box: Solid, axis: 0 | 1): number {
+  // Stryker disable next-line EqualityOperator -- the distance is positive: a descent is never at its start
   if (descent[axis] < start[axis]) return start[axis] - box.min[axis]
   return box.max[axis] - start[axis]
 }
@@ -175,7 +177,9 @@ export function plateReach(
 ): OperationReach[] {
   const anchors = plate.setup.anchors
   const kit = kitForPlate(plate)
+  // Stryker disable next-line OptionalChaining -- the only kit (Z1) has probing
   const descents = kit.probing?.cornerDescents
+  // Stryker disable next-line ConditionalExpression,LogicalOperator -- without anchors no start is anchored, so nothing is checked either way
   if (!anchors || !descents) return []
   const own = stockBox(plate)
   const pieces: Solid[] = [
@@ -197,7 +201,9 @@ export function plateReach(
   return plate.operations.flatMap((operation): OperationReach[] => {
     const { source } = operation
     if (
+      // Stryker disable next-line ConditionalExpression,LogicalOperator -- only an origin task has a routine: the next test refuses the others too
       source.kind !== "probing" ||
+      // Stryker disable next-line ConditionalExpression -- as above
       source.task !== "origin" ||
       source.params.routine !== "outside-corner"
     )
@@ -205,6 +211,7 @@ export function plateReach(
     const start = probingStart({ operation, plate, kit })
     const probeId = boundTools(plate, operation).get(source.probe)
     const ball = tools.find((tool) => tool.id === probeId)?.diameter
+    // Stryker disable next-line OptionalChaining -- an Outside corner on a kit with probing always has a start
     if (start?.kind !== "anchor" || ball === undefined || ball === null)
       return []
     const [x, y] = machineToBed(anchors)(start.machine)

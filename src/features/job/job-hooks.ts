@@ -9,13 +9,11 @@ import {
 import { usePlateDiagnostics } from "@/app/workspace/use-plate-diagnostics"
 import {
   plateIndex,
-  useWorkspace,
   useWorkspaceStore,
 } from "@/app/workspace/workspace-context"
 import type { CompiledPlate } from "@/domain/compile/compile"
 import { kitForPlate } from "@/domain/fixtures/catalog"
 import { plateLabel } from "@/domain/plate/plate"
-import { plateReach } from "@/domain/probing/tasks/origin/reach"
 import type { Plate } from "@/domain/plate/plate"
 import { rulesOf } from "@/domain/rules/rules"
 import { runSubjects } from "@/domain/rules/stages"
@@ -42,6 +40,7 @@ import { createJobSession, jobSessionStore } from "./job-session"
 import type { JobT } from "./job-view"
 import type { ProgramCheck } from "./program-check"
 import { evaluateRunChecklist } from "./run-checklist"
+import { useProbeReach } from "./use-probe-reach"
 import { useStockConflict } from "./use-stock-conflict"
 import type { RunChecklist } from "./run-checklist"
 
@@ -56,12 +55,7 @@ export function useRunChecklist(
   const diagnostics = usePlateDiagnostics(plate)
   const designRules = usePlateDesignRuleCheck(plate)
   const stockConflict = useStockConflict(plate)
-  const plates = useWorkspace((state) => state.plates)
-  const tools = useWorkspace((state) => state.tools)
-  const probeReach = useMemo(
-    () => (plate ? plateReach(plate, plates, tools) : []),
-    [plate, plates, tools]
-  )
+  const probeReach = useProbeReach(plate)
   const device = snapshot.connection.device
   const connectedDeviceId = device ? machineId(device) : null
   const anchors = snapshot.anchors.value

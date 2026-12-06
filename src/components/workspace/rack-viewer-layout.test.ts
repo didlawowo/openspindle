@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest"
-import * as THREE from "three"
+import type * as THREE from "three"
 import { layoutRack } from "./rack-viewer-layout"
 import { RackView } from "./viewer/rack-view"
 import type { RackBox } from "@/domain/fixtures/rack-diagnostics"

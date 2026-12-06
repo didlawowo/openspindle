@@ -35,9 +35,9 @@ export function assignRackSlot(
   toolId: string | null,
   library: readonly { readonly id: string }[]
 ): Result<ToolRack> {
-  const entry = rack.slots[slot - 1]
-  if (!Number.isInteger(slot) || !entry)
+  if (!Number.isInteger(slot) || slot < 1 || slot > rack.slots.length)
     return fail("The rack slot does not exist.")
+  const entry = rack.slots[slot - 1]
   if (toolId !== null && !library.some((tool) => tool.id === toolId))
     return fail("The tool is not in the library.")
   if (entry.toolId === toolId) return ok(rack)

@@ -34,18 +34,15 @@ describe("rack viewer", () => {
         { index: 1, offsetX: 0 },
       ])
     ).toHaveLength(4)
-    expect(
-      layoutRack([{ deviceId: null }], [{ index: 0, offsetX: 0 }])
-    ).toEqual([])
+    const empty = layoutRack([{ deviceId: null }], [{ index: 0, offsetX: 0 }])
+    expect(empty).toEqual([])
   })
 
   test("rendered boxes use the layout, distinguish occupancy and release resources on update", () => {
     const rackView = new RackView()
     rackView.update(layoutRack([plate], [{ index: 0, offsetX: 100 }]))
-    const [first, second] = rackView.root.children as THREE.Mesh<
-      THREE.BoxGeometry,
-      THREE.MeshStandardMaterial
-    >[]
+    type RackMesh = THREE.Mesh<THREE.BoxGeometry, THREE.MeshStandardMaterial>
+    const [first, second] = rackView.root.children as RackMesh[]
     expect(first.position.toArray()).toEqual([107, 11, 14])
     expect(first.geometry.parameters).toMatchObject({
       width: 10,

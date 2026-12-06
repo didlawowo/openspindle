@@ -90,10 +90,8 @@ describe("rack model", () => {
       safeTravelHeight: -3,
       slotSize: [20, 20, 15],
     })
-    expect(validateRack(Z1_TOOL_RACK)).toEqual({
-      ok: true,
-      value: Z1_TOOL_RACK,
-    })
+    const validated = validateRack(Z1_TOOL_RACK)
+    expect(validated).toEqual({ ok: true, value: Z1_TOOL_RACK })
     expect(validateRack(null)).toEqual({ ok: true, value: null })
   })
 
@@ -112,13 +110,13 @@ describe("rack model", () => {
     ]) {
       expect(ToolRackSchema.safeParse(invalid).success).toBe(false)
     }
-    expect(ToolRackSchema.safeParse({ ...rack, slots: [slot] }).success).toBe(
-      true
-    )
-    expect(
-      ToolRackSchema.safeParse({ ...rack, slots: Array(32).fill(slot) })
-        .success
-    ).toBe(true)
+    const single = ToolRackSchema.safeParse({ ...rack, slots: [slot] })
+    const full = ToolRackSchema.safeParse({
+      ...rack,
+      slots: Array(32).fill(slot),
+    })
+    expect(single.success).toBe(true)
+    expect(full.success).toBe(true)
     expect(validateRack({ ...rack, slotSize: [0, 1, 1] }).ok).toBe(false)
   })
 
@@ -265,9 +263,8 @@ describe("rack registration and diagnostics", () => {
         { number: 10, toolId: "deleted" },
       ],
     }
-    expect(
-      rackDiagnostics({ ...used, setup: base.setup }, kit, library)
-    ).toEqual([])
+    const withoutRack = { ...used, setup: base.setup }
+    expect(rackDiagnostics(withoutRack, kit, library)).toEqual([])
     const assigned = assignRackSlot(rack, 2, otherTool.id, library)
     if (!assigned.ok) throw new Error(assigned.error)
     const configured = {
@@ -287,13 +284,11 @@ describe("rack registration and diagnostics", () => {
     expect(compilePlate(configured, library).diagnostics).toEqual(expected)
     const complete = assignRackSlot(assigned.value, 1, tool.id, library)
     if (!complete.ok) throw new Error(complete.error)
-    expect(
-      rackDiagnostics(
-        { ...configured, setup: { ...setup, toolRack: complete.value } },
-        kit,
-        library
-      )
-    ).toEqual([])
+    const fullyAssigned = {
+      ...configured,
+      setup: { ...setup, toolRack: complete.value },
+    }
+    expect(rackDiagnostics(fullyAssigned, kit, library)).toEqual([])
   })
 
   test("slot boxes mark stock and rotary conflicts but not a disabled fixture", () => {
@@ -337,9 +332,7 @@ describe("rack registration and diagnostics", () => {
         code: "rack-collision",
         message: "Rack slot 1 overlaps Rotary, stock.",
         subject: { kind: "plate" },
-        places: [
-          { kind: "area", min: [15, 24, 6.83], max: [25, 36, 14.83] },
-        ],
+        places: [{ kind: "area", min: [15, 24, 6.83], max: [25, 36, 14.83] }],
         fix: { kind: "assign-rack" },
       },
     ])
@@ -352,12 +345,8 @@ describe("rack registration and diagnostics", () => {
       },
     }
     expect(rackDiagnostics(disabled, kit, library)).toEqual([])
-    expect(
-      rackDiagnostics(
-        { ...stocked, setup: { ...stocked.setup, stock: null } },
-        kit,
-        library
-      )[0].message
-    ).toBe("Rack slot 1 overlaps Rotary.")
+    const noStock = { ...stocked, setup: { ...stocked.setup, stock: null } }
+    const [collision] = rackDiagnostics(noStock, kit, library)
+    expect(collision.message).toBe("Rack slot 1 overlaps Rotary.")
   })
 })

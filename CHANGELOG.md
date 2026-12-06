@@ -4,6 +4,12 @@ Every notable change to OpenSpindle, newest first. The project follows
 [semantic versioning](https://semver.org/) and
 [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [0.7.0] — 2026-12-06
+
+### Features
+
+- *(job)* The probed corner sets the plate's stock where it is, with its measured thickness (#75)
+
 ## [0.6.2] — 2026-11-28
 
 ### Fixes

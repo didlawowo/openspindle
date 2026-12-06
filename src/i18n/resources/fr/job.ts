@@ -90,6 +90,11 @@ export const frJob: UiResources["job"] = {
     foundThere: "définies là, en machine",
     foundAnd: "et",
     foundOnTop: "sur le dessus touché",
+    stockPlaced:
+      "La matière de la plaque est posée sur le coin palpé, avec l’épaisseur mesurée de {{height}} mm.",
+    stockPlacedUnmeasured:
+      "La matière de la plaque est posée sur le coin palpé. Son épaisseur n’a pas été mesurée : elle garde la sienne.",
+    stockNotPlaced: "La matière n’a pas pu être posée sur le coin palpé.",
   },
   facts: {
     top: "Dessus",
@@ -97,6 +102,9 @@ export const frJob: UiResources["job"] = {
     boss: "Bossage",
     contacts: "Contacts",
     stockTop: "Dessus de la matière",
+    stockHeight: "Épaisseur mesurée",
+    stockHeightUnmeasured:
+      "Aucune : pas de mesure de la sonde au capteur d'outil dans cette opération",
     grid: "Grille",
     measured: "Mesurés",
     range: "Écart",

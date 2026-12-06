@@ -123,6 +123,7 @@ export class AtcClient {
   }
 
   private schedule() {
+    if (!this.live) return
     this.timer = this.clock.setTimeout(() => this.tick(), POLL_MS)
   }
 
@@ -144,7 +145,7 @@ export class AtcClient {
     // A pending STATUS reply must not suppress the heartbeat during a move.
     else if (this.pending && this.query?.verb === "STATUS")
       this.ask("STATUS", this.query.sentAt)
-    if (this.live) this.schedule()
+    this.schedule()
   }
 
   private identify(reboot: boolean) {

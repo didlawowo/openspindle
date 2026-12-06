@@ -80,7 +80,9 @@ function harness() {
   const advance = (ms: number) => {
     const end = now + ms
     for (;;) {
-      const first = [...timers.entries()].sort((a, b) => a[1].at - b[1].at)[0]
+      const first = [...timers.entries()]
+        .sort((a, b) => a[1].at - b[1].at)
+        .at(0)
       if (!first || first[1].at > end) break
       const [id, timer] = first
       now = timer.at

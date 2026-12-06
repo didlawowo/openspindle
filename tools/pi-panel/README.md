@@ -1,0 +1,59 @@
+# Pi panel
+
+The Raspberry Pi beside the Makera Z1 links to the machine over USB and serves that link on the network. Its 4-inch touch screen (480 × 320 SPI, XPT2046 resistive touch) shows the machine's state, and jogs, stops and resets it, through the same link.
+
+- `z1_relay.py`: the relay. One link to the machine (the Z1's USB device on the Pi, or a TCP address for testing), one pilot (OpenSpindle on the Mac, port 2222) and any number of screens (port 2224, local only by default). It announces the machine on UDP 3333 under its name, so OpenSpindle knows it as the same machine.
+- `panel.py`: the screen's program, in pygame. Full screen on the Pi (SDL KMS/DRM), or a 480 × 320 window with `--window`.
+- `policy.py`: what a screen may do, and when. `makera.py`: Makera framing and status reports.
+- `z1-relay.service`, `pi-panel.service`: their systemd units.
+
+This is a separate program for the Pi, not a browser build of OpenSpindle: OpenSpindle stays an Electron app, and the panel uses none of its code at run time, like the simulator.
+
+## What the screen does
+
+- **Follow**: the state, the work position in large figures, the machine position small under it, the alarm and the tool; while a program plays, its line, percentage and elapsed time. The time left is not shown: only OpenSpindle knows it, and it does not send it to the relay.
+- **Controls**: jog X, Y and Z by 0.1, 1 or 10 mm at 2, 10 or 25 % of the jog speed, Unlock while the machine is in alarm, and Reset, which asks before it reboots the controller.
+- **Stop**, at the bottom right, shown while the relay is linked to a machine and hidden otherwise. It is the controller's halt, not a hardware emergency stop.
+
+There is no Run, spindle, vacuum or light: programs are run from OpenSpindle's Job tab.
+
+## Who may do what
+
+The Mac drives the machine; the screen follows it.
+
+- The pilot's frames reach the machine unchanged, a whole frame at a time. Everything the machine sends reaches the pilot and every screen.
+- A screen's Stop always reaches the machine, between two of the pilot's frames, even during a file transfer.
+- A screen's jog, unlock and reset reach the machine only while no program is sent or played: no file frame from the pilot for 5 seconds and no progress in the machine's last status. Otherwise the screen greys them, and the relay drops them if they come anyway.
+- Anything else a screen sends is dropped. Neither side sends a command again by itself.
+- While the pilot does not ask for the status, the relay asks for it twice a second so the screen stays current.
+
+Limit: while the Mac is connected and idle, the machine's answers to the screen's commands (an `ok` after a jog) also reach the Mac.
+
+## Try it on a computer
+
+Against the Z1 simulator, without a machine, from the repository root:
+
+```
+npm run sim:z1 -- --port 2242 --camera-port 2243 --name pi-panel-sim
+python3 tools/pi-panel/z1_relay.py --upstream tcp://127.0.0.1:2242 --listen 127.0.0.1 --port 2232 --name ''
+uv run --with pygame tools/pi-panel/panel.py --window
+```
+
+`--name ''` keeps the relay from announcing itself on the network. OpenSpindle can connect to the relay as the pilot at 127.0.0.1:2232.
+
+`uv run --with pytest pytest tools/pi-panel` runs the policy's tests.
+
+## Install on the Pi
+
+Status: not yet installed. These steps need root on the Pi, and the screen itself first: its overlay and checks are in docs/panel.md, "Installing the 4-inch screen on the Pi" (pull request #84).
+
+1. Stop the earlier bridge if it runs: `sudo systemctl disable --now z1-usb-pont.service`
+2. Copy the folder: `scp -r tools/pi-panel <user>@<pi-host>:/tmp/pi-panel`, then on the Pi `sudo mkdir -p /opt/pi-panel && sudo cp /tmp/pi-panel/*.py /opt/pi-panel/`
+3. Python environments: `sudo python3 -m venv /opt/pi-panel/.venv && sudo /opt/pi-panel/.venv/bin/pip install pyusb pygame` (the relay needs pyusb, the screen pygame; Raspberry Pi OS's `python3-pygame` package also works, with `--system-site-packages`).
+4. Units: `sudo cp /tmp/pi-panel/*.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now z1-relay.service pi-panel.service`
+5. Check: `journalctl -u z1-relay.service -f` shows `machine linked`, then `screen connected`; the screen shows the position.
+
+The relay runs as `z1pont` (group `plugdev`, which the udev rule for 303A:4002 lets open the Z1), the screen as `pi-panel` in the `video`, `render` and `input` groups, which reach the display and the touch device.
+
+- **Touch**: the screen reads the `ads7846` device through SDL. If a touch lands in the wrong place, fix the axes in the overlay (`swapxy`, `invx`, `invy`) before anything in the program.
+- **Undo**: `sudo systemctl disable --now pi-panel.service z1-relay.service`, then `sudo systemctl enable --now z1-usb-pont.service` brings the earlier bridge back.

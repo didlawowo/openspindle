@@ -387,8 +387,8 @@ def announce(name: str, port: int, relay: Relay) -> None:
             probe.connect(("192.0.2.1", 9))  # sends nothing: picks the outgoing interface
             ip = probe.getsockname()[0]
             probe.close()
-            busy = 1 if relay.state().pilot_connected else 0
-            sock.sendto(f"{name},{ip},{port},{busy}".encode(), ("255.255.255.255", 3333))
+            # The last field stays 0, as the earlier bridge sent it.
+            sock.sendto(f"{name},{ip},{port},0".encode(), ("255.255.255.255", 3333))
         except OSError as exc:
             log("WARN:", "UDP announcement failed", error=exc)
         relay.stop.wait(2)

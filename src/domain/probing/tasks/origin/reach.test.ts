@@ -129,6 +129,13 @@ describe("cornerHazards", () => {
     ).toEqual([1.5, 1.5])
   })
 
+  test("a descent just the ball and the margin before the front side is clear", () => {
+    const front = (distance: [number, number]) =>
+      cornerHazards(run(distance, {}, [35, 45], "front-left"), stock, [], [])
+    expect(front([30, 26])).toEqual([])
+    expect(kinds(front([30, 25.9]))).toEqual(["lands-on-piece"])
+  })
+
   test("a descent just the ball and the margin beyond the back side is clear", () => {
     expect(cornerHazards(run([30, 22], {}, [35, 119]), stock, [], [])).toEqual(
       []

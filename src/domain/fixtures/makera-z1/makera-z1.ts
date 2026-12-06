@@ -22,6 +22,7 @@ import { Z1_GENERIC_SPECS, Z1_PROBING_NC } from "./probing-nc"
 import { HEIGHT_MAP } from "./strategies/height-map"
 import { ROUTINES } from "./strategies/routines"
 import { Z_PROBE } from "./strategies/z-probe"
+import { probe3dBedZ } from "./tool-setter"
 import { Z1TopClamp } from "./top-clamp"
 import { Z1_PROBING_SECTIONS } from "./wired-probe/blocks"
 import { g32Grids } from "./wired-probe/grid"
@@ -74,6 +75,7 @@ export class MakeraZ1 extends FixtureKit {
     nc: Z1_PROBING_NC,
     specs: Z1_GENERIC_SPECS,
     cycles: [HEIGHT_MAP, Z_PROBE, ROUTINES],
+    routineTop: probe3dBedZ,
     sections: Z1_PROBING_SECTIONS,
     readers: { grids: g32Grids, touches: touchPoints },
   }

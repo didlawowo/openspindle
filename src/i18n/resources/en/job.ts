@@ -93,6 +93,9 @@ export const enJob = {
     boss: "Boss",
     contacts: "Contacts",
     stockTop: "Stock top",
+    stockHeight: "Measured thickness",
+    stockHeightUnmeasured:
+      "None: no reading of the probe at the tool sensor in this operation",
     grid: "Grid",
     measured: "Measured",
     range: "Range",

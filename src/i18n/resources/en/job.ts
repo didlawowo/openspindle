@@ -198,6 +198,24 @@ export const enJob = {
     program: "Plate compiles",
     platesClear: "Plates clear of each other",
     platesOverlap: "Its stock touches {{plate}}'s; separate them on the bed.",
+    probeClear: "Probe clear of the pieces' edges and other pieces",
+    probeTheStock: "the stock",
+    probeStartOffHits:
+      "{{operation}}: the probe starts off {{piece}}'s top, so its first touch finds nothing there. Pick the start on it again.",
+    probeStartOffNear:
+      "{{operation}}: the probe starts less than {{margin}} mm inside the sides of {{piece}} it probes, and could miss its top if {{piece}} is not quite where the 3D view has it. Pick the start further in.",
+    probeLandsOnPieceHits:
+      "{{operation}}: the probe comes down on {{piece}}'s side. Set that distance to at least {{distance}} mm, then pick the start again.",
+    probeLandsOnPieceNear:
+      "{{operation}}: the probe comes down less than {{margin}} mm beside {{piece}}'s side, and could land on its edge if {{piece}} is not quite where the 3D view has it. Set that distance to at least {{distance}} mm, then pick the start again.",
+    probeBelowPiece:
+      "{{operation}}: the probe comes down below {{piece}}, only {{thickness}} mm thick, onto what it rests on. Set Depth under {{thickness}} mm.",
+    probeLandsOnHits:
+      "{{operation}}: the probe comes down on {{name}}. Move the start, or the pieces apart.",
+    probeLandsOnNear:
+      "{{operation}}: the probe comes down less than {{margin}} mm from {{name}}, and could land on it if it is not quite where the 3D view has it. Move the start, or the pieces apart.",
+    probeOutOfTravel:
+      "{{operation}}: the probe comes down beyond the machine's working area. Probe another corner, or move the stock.",
     tools: "Tools assigned",
     operations: "Operations up to date",
     designRules: "Design rules met",

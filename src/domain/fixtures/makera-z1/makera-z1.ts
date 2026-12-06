@@ -21,6 +21,7 @@ import { isZ1Park, readZ1Block, z1VacuumSwitch } from "./nc-grammar"
 import { Z1_GENERIC_SPECS, Z1_PROBING_NC } from "./probing-nc"
 import { HEIGHT_MAP } from "./strategies/height-map"
 import { ROUTINES } from "./strategies/routines"
+import { cornerDescents } from "./3d-probe/blocks"
 import { Z_PROBE } from "./strategies/z-probe"
 import { Z1TopClamp } from "./top-clamp"
 import { Z1_PROBING_SECTIONS } from "./wired-probe/blocks"
@@ -75,6 +76,7 @@ export class MakeraZ1 extends FixtureKit {
     specs: Z1_GENERIC_SPECS,
     cycles: [HEIGHT_MAP, Z_PROBE, ROUTINES],
     sections: Z1_PROBING_SECTIONS,
+    cornerDescents,
     readers: { grids: g32Grids, touches: touchPoints },
   }
   readonly firmware = new Z1Firmware()

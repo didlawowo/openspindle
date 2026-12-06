@@ -196,6 +196,24 @@ export const frJob: UiResources["job"] = {
     platesClear: "Plaques espacées les unes des autres",
     platesOverlap:
       "Sa matière touche celle de {{plate}} ; écartez-les sur le plateau.",
+    probeClear: "Sonde à l'écart des bords et des autres pièces",
+    probeTheStock: "la matière",
+    probeStartOffHits:
+      "{{operation}} : la sonde part hors du dessus de {{piece}}, et sa première touche n'y trouvera rien. Pointez de nouveau le départ dessus.",
+    probeStartOffNear:
+      "{{operation}} : la sonde part à moins de {{margin}} mm des bords palpés de {{piece}}, et pourrait manquer son dessus si {{piece}} n'est pas tout à fait là où la vue 3D la place. Pointez le départ plus à l'intérieur.",
+    probeLandsOnPieceHits:
+      "{{operation}} : la sonde descend sur le bord de {{piece}}. Portez cette distance à au moins {{distance}} mm, puis pointez de nouveau le départ.",
+    probeLandsOnPieceNear:
+      "{{operation}} : la sonde descend à moins de {{margin}} mm du bord de {{piece}}, et pourrait se poser sur l'arête si {{piece}} n'est pas tout à fait là où la vue 3D la place. Portez cette distance à au moins {{distance}} mm, puis pointez de nouveau le départ.",
+    probeBelowPiece:
+      "{{operation}} : la sonde descend sous {{piece}}, épaisse de {{thickness}} mm seulement, jusqu'à ce sur quoi elle repose. Réglez la profondeur sous {{thickness}} mm.",
+    probeLandsOnHits:
+      "{{operation}} : la sonde descend sur {{name}}. Déplacez le départ, ou écartez les pièces.",
+    probeLandsOnNear:
+      "{{operation}} : la sonde descend à moins de {{margin}} mm de {{name}}, et pourrait s'y poser si cette pièce n'est pas tout à fait là où la vue 3D la place. Déplacez le départ, ou écartez les pièces.",
+    probeOutOfTravel:
+      "{{operation}} : la sonde descend hors de la zone de travail de la machine. Palpez un autre coin, ou déplacez la matière.",
     tools: "Outils assignés",
     operations: "Opérations à jour",
     designRules: "Règles de conception respectées",

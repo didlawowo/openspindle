@@ -36,6 +36,7 @@ function probedCorner(
     status !== "done" ||
     !contacts ||
     source.kind !== "probing" ||
+    // Stryker disable next-line ConditionalExpression -- only an origin task has a routine: the next test refuses the others too
     source.task !== "origin" ||
     source.params.routine !== "outside-corner"
   )
@@ -55,6 +56,7 @@ function probedCorner(
     result.top
   )
   const height =
+    // Stryker disable next-line OptionalChaining -- a corner found touched the top, so its thickness is never null here
     measured?.measured && measured.height > 0 ? measured.height : null
   return { corner: source.params.corner, found, height }
 }
@@ -112,6 +114,7 @@ export function pendingProbedCorners(
   placed: ReadonlySet<string>,
   stagesOf: typeof runStages = runStages
 ): ProbedCorner[] {
+  // Stryker disable next-line ConditionalExpression,StringLiteral -- an idle view has no session either
   if (view.kind === "idle" || !view.session) return []
   const { operations } = stagesOf(view, view.session)
   if (!operations) return []

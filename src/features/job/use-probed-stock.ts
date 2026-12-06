@@ -23,12 +23,11 @@ function report(placement: ProbedPlacement, t: TFunction<"job">) {
   log.info("probed stock placement", { plateId, key, kind: placement.kind })
   const message = placementMessage(placement)
   if (!message) return
-  const text = t(message.key, {
-    height:
-      message.height === undefined
-        ? ""
-        : formatMillimetres(Number(message.height.toFixed(3))),
-  })
+  const values =
+    message.height === undefined
+      ? {}
+      : { height: formatMillimetres(Number(message.height.toFixed(3))) }
+  const text = t(message.key, values)
   // Stryker disable next-line all -- the toast call; which toast is placementMessage's, tested
   toast[message.level](text, { description: message.description })
 }

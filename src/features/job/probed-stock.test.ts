@@ -173,8 +173,43 @@ describe("probedCorners", () => {
 
   test("without a job this window ran, nothing is pending", () => {
     expect(pendingProbedCorners({ kind: "idle" }, new Set())).toEqual([])
-    const unseen = { kind: "running", session: null } as unknown as JobView
-    expect(pendingProbedCorners(unseen, new Set())).toEqual([])
+    const unseen = {
+      kind: "running",
+      job: { id: "job" },
+      session: null,
+    } as unknown as JobView
+    const done = () => ({ operations: [stage("corner")] })
+    expect(pendingProbedCorners(unseen, new Set(), done as never)).toEqual([])
+  })
+
+  test("before the job's operations are known, nothing is pending", () => {
+    const view = {
+      kind: "running",
+      job: { id: "job" },
+      session: subject(),
+    } as unknown as JobView
+    const unknown = () => ({ operations: null })
+    expect(pendingProbedCorners(view, new Set(), unknown as never)).toEqual([])
+  })
+
+  test("a thickness of exactly what the stock rests on is none", () => {
+    const [level] = probedCorners(
+      "job",
+      [stage("corner")],
+      subject(),
+      new Set()
+    )
+    const flush = {
+      ...plate(),
+      setup: { ...plate().setup, stockAnchor: [40, 60, level.height] },
+    }
+    const [found] = probedCorners(
+      "job",
+      [stage("corner")],
+      subject(true, flush as Plate),
+      new Set()
+    )
+    expect(found.height).toBeNull()
   })
 
   test("without the probe measured at the sensor, the stock keeps its height", () => {

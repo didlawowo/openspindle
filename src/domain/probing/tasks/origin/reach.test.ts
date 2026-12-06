@@ -426,6 +426,34 @@ describe("plateReach", () => {
     ).toContain("start-off!")
   })
 
+  test("a corner whose anchor is gone has no start, and is not checked", () => {
+    const plate = cornerPlate([-50, 115], [30, 30])
+    const [operation] = plate.operations
+    const { source } = operation
+    if (source.kind !== "probing" || source.task !== "origin") throw new Error()
+    const lost: Plate = {
+      ...plate,
+      operations: [
+        {
+          ...operation,
+          source: {
+            ...source,
+            params: {
+              ...source.params,
+              placement: {
+                kind: "anchor",
+                anchorId: "gone",
+                offset: [-50, 115],
+                height: undefined,
+              },
+            },
+          },
+        },
+      ],
+    }
+    expect(plateReach(lost, [lost], [probe])).toEqual([])
+  })
+
   test("a plate without stock or fixtures has nothing to probe, and one beside it nothing to hit", () => {
     const bare = cornerPlate([35, 115], [30, 30])
     const empty = { ...bare, setup: { ...bare.setup, stock: null } }

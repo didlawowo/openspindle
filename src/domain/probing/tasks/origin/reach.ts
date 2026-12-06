@@ -211,7 +211,6 @@ export function plateReach(
     const start = probingStart({ operation, plate, kit })
     const probeId = boundTools(plate, operation).get(source.probe)
     const ball = tools.find((tool) => tool.id === probeId)?.diameter
-    // Stryker disable next-line OptionalChaining -- an Outside corner on a kit with probing always has a start
     if (start?.kind !== "anchor" || ball === undefined || ball === null)
       return []
     const [x, y] = machineToBed(anchors)(start.machine)

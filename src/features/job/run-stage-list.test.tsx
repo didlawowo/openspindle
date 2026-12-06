@@ -61,17 +61,21 @@ const plate = {
   },
 } as unknown as Plate
 
-const thickness = (tools: TouchMeasurement[]) =>
-  probe3dFacts(params, 2, contacts, stage(tools), plate, t).facts.find(
-    (fact) => fact.label === "facts.stockHeight"
-  )?.value
+const thickness = (tools: TouchMeasurement[], routine = params.routine) =>
+  probe3dFacts({ ...params, routine }, 2, contacts, stage(tools), plate, t)
+    .facts.filter((fact) => fact.label === "facts.stockHeight")
+    .map((fact) => fact.value)
 
 describe("a 3D probing routine's facts", () => {
   test("the corner's card shows the stock's measured thickness", () => {
-    expect(thickness([probeAtSensor])).toBe("5.089 mm")
+    expect(thickness([probeAtSensor])).toEqual(["5.089 mm"])
   })
 
   test("without the probe measured at the sensor, the card says the thickness was not measured", () => {
-    expect(thickness([])).toBe("facts.stockHeightUnmeasured")
+    expect(thickness([])).toEqual(["facts.stockHeightUnmeasured"])
+  })
+
+  test("a routine other than the outside corner shows no thickness", () => {
+    expect(thickness([probeAtSensor], "pocket-center")).toEqual([])
   })
 })

@@ -4,6 +4,12 @@ Every notable change to OpenSpindle, newest first. The project follows
 [semantic versioning](https://semver.org/) and
 [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [0.8.0] — 2026-12-06
+
+### Features
+
+- *(job)* Run checks that a probed corner keeps the probe off the piece's edges and the other pieces (#85)
+
 ## [0.7.0] — 2026-12-06
 
 ### Features

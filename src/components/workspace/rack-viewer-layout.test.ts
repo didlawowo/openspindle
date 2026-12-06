@@ -19,8 +19,11 @@ describe("rack viewer", () => {
       { center: [107, 11, 14], size: [10, 14, 16], occupied: true },
       { center: [122, 33, 44], size: [4, 6, 8], occupied: false },
     ])
-    const shared = [{ index: 0, offsetX: 0 }, { index: 1, offsetX: 0 }]
-    const separate = [{ index: 0, offsetX: 0 }, { index: 1, offsetX: 10 }]
+    const firstPlacement = { index: 0, offsetX: 0 }
+    const sharedPlacement = { index: 1, offsetX: 0 }
+    const separatePlacement = { index: 1, offsetX: 10 }
+    const shared = [firstPlacement, sharedPlacement]
+    const separate = [firstPlacement, separatePlacement]
     const other = { ...plate, deviceId: "other" }
     expect(layoutRack([plate, plate], shared)).toHaveLength(2)
     expect(layoutRack([plate, plate], separate)).toHaveLength(4)

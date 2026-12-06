@@ -106,7 +106,18 @@ function harness() {
     get()
     status(line)
   }
-  return { client, sent, receive, reply, advance, id, hello, get, status, start }
+  return {
+    client,
+    sent,
+    receive,
+    reply,
+    advance,
+    id,
+    hello,
+    get,
+    status,
+    start,
+  }
 }
 
 describe("ATC wire protocol", () => {
@@ -131,9 +142,9 @@ describe("ATC wire protocol", () => {
 
   it("derives deadlines from live settings", () => {
     expect(actionTimeout("OPEN", settings, closed)).toBe(5900)
-    expect(
-      actionTimeout("CLOSE", settings, { ...closed, position: 800 })
-    ).toBe(5900)
+    expect(actionTimeout("CLOSE", settings, { ...closed, position: 800 })).toBe(
+      5900
+    )
     expect(actionTimeout("HOME", settings, closed)).toBe(15463)
     expect(actionTimeout("STOP", settings, closed)).toBe(2000)
     expect(actionTimeout("CLEAR", settings, closed)).toBe(2000)
@@ -389,24 +400,24 @@ describe("ATC admission and telemetry evidence", () => {
     const open = parseStatus(openLine)!
     expect(verifiesAction("HOME", closed, settings)).toBe(true)
     expect(verifiesAction("HOME", open, settings)).toBe(false)
-    expect(
-      verifiesAction("CLOSE", { ...closed, position: 1 }, settings)
-    ).toBe(false)
-    expect(
-      verifiesAction("CLOSE", { ...closed, home: false }, settings)
-    ).toBe(false)
+    expect(verifiesAction("CLOSE", { ...closed, position: 1 }, settings)).toBe(
+      false
+    )
+    expect(verifiesAction("CLOSE", { ...closed, home: false }, settings)).toBe(
+      false
+    )
     expect(
       verifiesAction("CLOSE", { ...closed, fault: "POSITION_LOST" }, settings)
     ).toBe(false)
     expect(verifiesAction("OPEN", open, settings)).toBe(true)
     expect(verifiesAction("OPEN", open, null)).toBe(false)
     expect(verifiesAction("OPEN", closed, settings)).toBe(false)
-    expect(
-      verifiesAction("OPEN", { ...open, position: 799 }, settings)
-    ).toBe(false)
-    expect(
-      verifiesAction("OPEN", { ...open, home: true }, settings)
-    ).toBe(false)
+    expect(verifiesAction("OPEN", { ...open, position: 799 }, settings)).toBe(
+      false
+    )
+    expect(verifiesAction("OPEN", { ...open, home: true }, settings)).toBe(
+      false
+    )
     expect(
       verifiesAction("OPEN", { ...open, fault: "POSITION_LOST" }, settings)
     ).toBe(false)
@@ -422,16 +433,16 @@ describe("ATC admission and telemetry evidence", () => {
     expect(verifiesAction("STOP", fault, settings)).toBe(true)
     expect(verifiesAction("STOP", unhomed, settings)).toBe(true)
     expect(verifiesAction("STOP", closed, settings)).toBe(false)
-    expect(
-      verifiesAction("STOP", { ...unhomed, motor: true }, settings)
-    ).toBe(false)
+    expect(verifiesAction("STOP", { ...unhomed, motor: true }, settings)).toBe(
+      false
+    )
     expect(verifiesAction("CLEAR", unhomed, settings)).toBe(true)
     expect(verifiesAction("CLEAR", fault, settings)).toBe(false)
     expect(
       verifiesAction("CLEAR", { ...unhomed, fault: "POSITION_LOST" }, settings)
     ).toBe(false)
-    expect(
-      verifiesAction("CLEAR", { ...unhomed, motor: true }, settings)
-    ).toBe(false)
+    expect(verifiesAction("CLEAR", { ...unhomed, motor: true }, settings)).toBe(
+      false
+    )
   })
 })

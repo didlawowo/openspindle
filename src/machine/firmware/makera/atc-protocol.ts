@@ -3,13 +3,7 @@ export type AtcAction = "HOME" | "OPEN" | "CLOSE" | "CLEAR" | "STOP"
 
 export type AtcStatus = {
   state:
-    | "UNHOMED"
-    | "HOMING"
-    | "CLOSED"
-    | "OPENING"
-    | "OPEN"
-    | "CLOSING"
-    | "FAULT"
+    "UNHOMED" | "HOMING" | "CLOSED" | "OPENING" | "OPEN" | "CLOSING" | "FAULT"
   position: number
   target: number
   home: boolean
@@ -32,7 +26,9 @@ export type AtcSettings = {
 
 export function parseStatus(details: string): AtcStatus | null {
   const match =
-    /^state=(UNHOMED|HOMING|CLOSED|OPENING|OPEN|CLOSING|FAULT) pos=(-?\d+) target=(-?\d+) home=([01]) open_sensor=([01]) motor=(on|off) fault=([A-Z_]+|none)$/.exec(details)
+    /^state=(UNHOMED|HOMING|CLOSED|OPENING|OPEN|CLOSING|FAULT) pos=(-?\d+) target=(-?\d+) home=([01]) open_sensor=([01]) motor=(on|off) fault=([A-Z_]+|none)$/.exec(
+      details
+    )
   if (!match) return null
   const position = Number(match[2])
   const target = Number(match[3])
@@ -186,6 +182,8 @@ export function verifiesAction(
         (status.state === "UNHOMED" || status.state === "FAULT")
       )
     case "CLEAR":
-      return status.state === "UNHOMED" && status.fault === null && !status.motor
+      return (
+        status.state === "UNHOMED" && status.fault === null && !status.motor
+      )
   }
 }

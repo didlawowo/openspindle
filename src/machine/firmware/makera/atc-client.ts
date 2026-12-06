@@ -140,8 +140,7 @@ export class AtcClient {
     }
     if (!this.identified && !this.query && now >= this.helloUntil)
       this.ask("PING")
-    else if (this.identified && this.settings && !this.query)
-      this.ask("STATUS")
+    else if (this.identified && this.settings && !this.query) this.ask("STATUS")
     // A pending STATUS reply must not suppress the heartbeat during a move.
     else if (this.pending && this.query?.verb === "STATUS")
       this.ask("STATUS", this.query.sentAt)
@@ -179,8 +178,7 @@ export class AtcClient {
   execute(action: AtcAction): Promise<void> {
     const reason = this.reason(action)
     if (reason) return Promise.reject(new Error(reason))
-    if (action === "STOP" && this.pending)
-      this.fail("Interrupted by Stop.")
+    if (action === "STOP" && this.pending) this.fail("Interrupted by Stop.")
     const id = this.id()
     const { status } = this.current
     const timeout =

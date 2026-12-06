@@ -4,7 +4,7 @@ import { fixtureInstance } from "./definitions"
 import { fixtureSolids, holds } from "./solids"
 import { createPlate, createPlateSetup } from "@/domain/plate/plate"
 
-const clamp = (turn: number) => {
+const clamp = (turn: number, tilt: [number, number] = [0, 0]) => {
   const plate = createPlate(
     createPlateSetup({ stock: null, stockSource: "unspecified" })
   )
@@ -13,7 +13,7 @@ const clamp = (turn: number) => {
     .find(({ name }) => /top clamp/i.test(name))!
   const instance = fixtureInstance(definition)
   const [bar] = fixtureSolids([
-    { ...instance, position: [60, 160, 0], rotation: [0, 0, turn] },
+    { ...instance, position: [60, 160, 0], rotation: [...tilt, turn] },
   ])
   return bar
 }
@@ -35,5 +35,30 @@ describe("holds", () => {
     )
     expect(holds(clamp(45), corner(clamp(45)))).toBe(false)
     expect(holds(clamp(45), center(clamp(45)))).toBe(true)
+  })
+
+  test("upside down, a clamp still stands only under its bars", () => {
+    const flipped = clamp(0, [180, 0])
+    expect(holds(flipped, [flipped.min[0], flipped.min[1]])).toBe(true)
+    const turned = clamp(45, [180, 0])
+    expect(holds(turned, [turned.min[0] + 0.5, turned.min[1] + 0.5])).toBe(
+      false
+    )
+    expect(
+      holds(turned, [
+        (turned.min[0] + turned.max[0]) / 2,
+        (turned.min[1] + turned.max[1]) / 2,
+      ])
+    ).toBe(true)
+  })
+
+  test("a tilted clamp stands under its whole box, the safe side", () => {
+    for (const tilt of [
+      [20, 0],
+      [0, 20],
+    ] as const) {
+      const bar = clamp(45, [...tilt])
+      expect(holds(bar, [bar.min[0] + 0.5, bar.min[1] + 0.5])).toBe(true)
+    }
   })
 })

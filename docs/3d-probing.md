@@ -72,12 +72,12 @@ The wait and the routine form one **3D probing** section in the Plates list, the
 
 ### Probe reach
 
-Before Run, the checklist's **Probe clear** follows where the probe goes in each Outside corner that starts from a stored anchor (a start picked in the 3D view is one): from the start, the corner, the distances, the depth and the probe's ball (its diameter in the tool library), it comes down beside each side where the machine's firmware does (the kit's `cornerDescents`). The piece it probes is the tallest of the plate's stock and fixtures under its start, so a corner picked on a clamp probes the clamp, and the stock is then one of the other pieces.
+Before Run, the checklist's **Probe clear** follows where the probe goes in each Outside corner that starts from a stored anchor (a start picked in the 3D view is one): from the start, the corner, the distances, the depth and the probe's ball (its diameter in the tool library), it comes down beside each side where the machine's firmware does (the kit's `cornerDescents`). The piece it probes is the tallest of the plate's stock and fixtures under its start, so a corner picked on a clamp probes the clamp, and the stock is then one of the other pieces. A turned fixture stands only under its own outline, not under the larger square box around it, so a start on the stock beside a clamp turned at 45° probes the stock.
 
 It fails Run, naming the operation, when the model already has the probe hit something:
 
 - the start is off the piece's top;
-- a descent comes down on the piece's side, within the ball's radius of it: the message gives the distance that clears it, from the same start, and the start must then be picked again, as a picked start keeps its place;
+- a descent comes down on the piece's side, within the ball's radius of it: the message gives a distance that clears it both from the same start and from the start picked again, which then sits half that distance inside the corner; the start must then be picked again, as a picked start keeps its place;
 - the depth reaches the piece's underside, so the probe comes down onto what the piece rests on;
 - a descent comes down within the ball's radius of another of the plate's pieces whose top is above where it comes down, or within the ball's radius and 10 mm of another plate's stock or fixtures.
 

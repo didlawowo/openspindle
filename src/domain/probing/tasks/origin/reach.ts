@@ -1,6 +1,6 @@
 import { machineToBed } from "../../../anchors/stored-anchors"
 import { kitForPlate } from "../../../fixtures/catalog"
-import { fixtureSolids, standsUnder } from "../../../fixtures/solids"
+import { fixtureSolids, holds } from "../../../fixtures/solids"
 import type { Solid } from "../../../fixtures/solids"
 import type { Vec2 } from "../../../geometry/frame"
 import { stockBox } from "../../../plate/bed-conflicts"
@@ -88,6 +88,7 @@ export function cornerHazards(
   elsewhere: readonly Solid[]
 ): ReachHazard[] {
   const radius = run.ball / 2
+  const clear = radius + PLACEMENT_MARGIN
   const z = piece.max[2] - run.depth
   const top: Point3 = [run.start[0], run.start[1], piece.max[2]]
   const hazards: ReachHazard[] = []
@@ -106,7 +107,8 @@ export function cornerHazards(
         kind: "lands-on-piece",
         blocking: over(descent, piece, radius),
         at,
-        distance: insets[axis] + radius + PLACEMENT_MARGIN,
+        // Clear from this start, and from the one picked again, half that distance inside.
+        distance: Math.max(insets[axis], clear) + clear,
       })
     if (z <= piece.min[2])
       hazards.push({
@@ -209,7 +211,7 @@ export function plateReach(
     // Off every piece, the corner is still the stock's: its start is what is wrong.
     const piece =
       pieces
-        .filter((solid) => standsUnder(solid, [x, y]))
+        .filter((solid) => holds(solid, [x, y]))
         .sort((a, b) => b.max[2] - a.max[2])
         .at(0) ?? pieces.at(0)
     if (!piece) return []

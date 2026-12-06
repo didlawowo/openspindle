@@ -96,6 +96,20 @@ describe("cornerHazards", () => {
     ])
   })
 
+  test("the distance it asks for clears the side from this start and from one picked again", () => {
+    // 5 mm in, 10 mm out: 5 mm beside the side, inside the 11 mm the ball and the margin need.
+    const landings = (distance: [number, number], start: [number, number]) =>
+      cornerHazards(run(distance, {}, start), stock, [], []).filter(
+        ({ kind }) => kind === "lands-on-piece"
+      )
+    expect(landings([10, 30], [25, 115])).toEqual([
+      expect.objectContaining({ blocking: false, distance: 22 }),
+    ])
+    // Picked again, the start is half of it inside, and the probe comes down as far outside.
+    expect(landings([22, 30], [31, 115])).toEqual([])
+    expect(landings([22, 30], [25, 115])).toEqual([])
+  })
+
   test("a depth to the piece's underside comes down onto what it rests on", () => {
     const brass: Solid = {
       name: "Brass",

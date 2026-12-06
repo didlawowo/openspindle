@@ -67,6 +67,7 @@ describe("ProbedStockPlacer", () => {
   test("a probed corner sets its plate's stock and says the thickness measured", () => {
     const { before, after } = mount(5.0891, "job:measured")
     expect(after.setup.stockAnchor).not.toEqual(before.setup.stockAnchor)
+    expect(after.setup.stock?.height).toBe(5.089)
     expect(toast.success).toHaveBeenCalledExactlyOnceWith(
       "The plate's stock is set on the probed corner, 5.089 mm thick as measured.",
       { description: undefined }

@@ -114,8 +114,9 @@ export function pendingProbedCorners(
   placed: ReadonlySet<string>,
   stagesOf: typeof runStages = runStages
 ): ProbedCorner[] {
-  // Stryker disable next-line ConditionalExpression,StringLiteral -- an idle view has no session either
-  if (view.kind === "idle" || !view.session) return []
+  // Stryker disable next-line ConditionalExpression,StringLiteral -- an idle view has no session either: the next test refuses it too
+  if (view.kind === "idle") return []
+  if (!view.session) return []
   const { operations } = stagesOf(view, view.session)
   if (!operations) return []
   return probedCorners(view.job.id, operations, view.session, placed)

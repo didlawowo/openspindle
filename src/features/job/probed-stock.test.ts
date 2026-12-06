@@ -192,7 +192,7 @@ describe("probedCorners", () => {
     expect(pendingProbedCorners(view, new Set(), unknown as never)).toEqual([])
   })
 
-  test("a thickness of exactly what the stock rests on is none", () => {
+  test("a measured thickness of exactly zero is none", () => {
     const [level] = probedCorners(
       "job",
       [stage("corner")],

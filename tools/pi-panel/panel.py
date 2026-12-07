@@ -12,7 +12,7 @@ reset asks before it reboots the controller. A press sends one command; nothing 
 by itself.
 
   panel.py --window                  a 480 × 320 window, for a computer
-  panel.py                           full screen, on the Pi (SDL KMS/DRM)
+  panel.py                           full screen, on the Pi's SPI framebuffer and touch device
   panel.py --relay 127.0.0.1:2224    the relay's screen address (the default)
 """
 
@@ -27,12 +27,17 @@ import threading
 import time
 from dataclasses import dataclass
 
+import fbscreen
 import makera
 
 WIDTH, HEIGHT = 480, 320
 STEPS_MM = (0.1, 1.0, 10.0)
 SPEEDS = (0.02, 0.1, 0.25)
 RECONNECT_S = 2.0
+# A resistive screen bounces: presses closer together than this after a command are dropped.
+COMMAND_GAP_S = 0.4
+# The Reset confirmation takes no press this soon after it opens.
+CONFIRM_ARM_S = 0.6
 
 BG = (11, 11, 12)
 CARD = (28, 29, 32)
@@ -148,6 +153,8 @@ class Panel:
         self.step = STEPS_MM[1]
         self.speed = SPEEDS[1]
         self.confirm_reset = False
+        self.confirm_opened = 0.0
+        self.last_command = 0.0
         self.dirty = True
         self.buttons: list[Button] = []
         mono = "dejavusansmono,menlo,couriernew,monospace"
@@ -195,6 +202,9 @@ class Panel:
             return "A program is being sent or played"
         if self.status is None:
             return "Waiting for the machine's status"
+        if self.status.inch:
+            # Jog distances follow the controller's unit mode; the screen works in millimetres.
+            return "The controller is in inches (G20)"
         return None
 
     # ── Input ───────────────────────────────────────────────────────────
@@ -206,6 +216,14 @@ class Panel:
             self.press(button.key)
 
     def press(self, key: str) -> None:
+        now = time.monotonic()
+        if key.startswith("reset-") and now - self.confirm_opened < CONFIRM_ARM_S:
+            return
+        if (key.startswith("jog:") or key in ("unlock", "reset", "reset-confirm")) and now - self.last_command < COMMAND_GAP_S:
+            log("WARN:", "press dropped: too soon after the last command", key=key)
+            return
+        if key.startswith("jog:") or key in ("unlock", "reset-confirm"):
+            self.last_command = now
         if key == "stop":
             sent = self.send(*makera.HALT)
             log("OK:" if sent else "ERREUR:", "Stop pressed", sent=sent)
@@ -225,6 +243,7 @@ class Panel:
             log("OK:" if sent else "WARN:", "unlock pressed", sent=sent)
         elif key == "reset":
             self.confirm_reset = True
+            self.confirm_opened = now
         elif key == "reset-cancel":
             self.confirm_reset = False
         elif key == "reset-confirm":
@@ -363,8 +382,10 @@ class Panel:
         pg.draw.rect(surface, CARD, (40, 70, 400, 150), border_radius=12)
         self.text(surface, "Reset the controller?", (60, 86), self.font_bold, TEXT)
         self.text(surface, "The machine reboots and forgets its position.", (60, 116), self.font, MUTED)
-        self.add(surface, Button("reset-cancel", "Cancel", (60, 160, 170, 44)))
-        self.add(surface, Button("reset-confirm", "Reset", (250, 160, 170, 44), tone="stop"))
+        # Reset confirms on the left, away from the Controls tab's Reset button, so a double
+        # press on that button cannot land on it.
+        self.add(surface, Button("reset-confirm", "Reset", (60, 160, 170, 44), tone="stop"))
+        self.add(surface, Button("reset-cancel", "Cancel", (250, 160, 170, 44)))
         stop = next((b for b in self.buttons if b.key == "stop"), None)
         if stop is not None:
             self.add(surface, stop)  # Stop stays on top and pressable
@@ -402,23 +423,34 @@ def parse_address(text: str) -> tuple[str, int]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--relay", default="127.0.0.1:2224", help="the relay's screen address")
-    parser.add_argument("--window", action="store_true", help="a 480 × 320 window instead of full screen")
+    parser.add_argument("--window", action="store_true", help="a 480 × 320 window instead of the Pi's screen")
+    parser.add_argument("--touch-swapxy", action="store_true", help="swap the touch axes")
+    parser.add_argument("--touch-invx", action="store_true", help="reverse the touch X axis")
+    parser.add_argument("--touch-invy", action="store_true", help="reverse the touch Y axis")
     args = parser.parse_args()
     try:
         address = parse_address(args.relay)
     except ValueError as exc:
         log("ERREUR:", str(exc))
         return 2
+    framebuffer = None
+    touch = None
     if not args.window:
-        os.environ.setdefault("SDL_VIDEODRIVER", "kmsdrm")
+        # The SPI screen has no DRM output: SDL draws off screen and the picture is copied to its
+        # framebuffer; touches are read from its input device.
+        os.environ["SDL_VIDEODRIVER"] = "dummy"
+        try:
+            framebuffer = fbscreen.Framebuffer(fbscreen.find_framebuffer())
+            touch = fbscreen.Touch(fbscreen.find_touch(), WIDTH, HEIGHT, args.touch_swapxy, args.touch_invx, args.touch_invy)
+        except (OSError, ValueError, StopIteration) as exc:
+            log("ERREUR:", "the Pi's screen is not usable", error=exc)
+            return 1
+        touch.start()
     import pygame
 
     pygame.init()
-    flags = 0 if args.window else pygame.FULLSCREEN
-    screen = pygame.display.set_mode((WIDTH, HEIGHT), flags)
+    screen = pygame.display.set_mode((WIDTH, HEIGHT))
     pygame.display.set_caption("OpenSpindle Pi panel")
-    if not args.window:
-        pygame.mouse.set_visible(False)
     client: RelayClient
     panel = Panel(lambda ftype, payload: client.send(ftype, payload))
     client = RelayClient(address, panel.push)
@@ -433,9 +465,14 @@ def main() -> int:
                 # SDL turns a touch into a mouse press too: handling both would send a jog twice.
                 if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                     panel.tap(event.pos)
+            while touch is not None and not touch.taps.empty():
+                panel.tap(touch.taps.get())
             if panel.dirty:
                 panel.draw(screen)
-                pygame.display.flip()
+                if framebuffer is not None:
+                    framebuffer.show(screen)
+                else:
+                    pygame.display.flip()
             clock.tick(30)
     except KeyboardInterrupt:
         return 0

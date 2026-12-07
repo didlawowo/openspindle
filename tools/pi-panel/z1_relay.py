@@ -24,6 +24,7 @@ On a computer, against the simulator:
 from __future__ import annotations
 
 import argparse
+import os
 import socket
 import sys
 import threading
@@ -41,6 +42,12 @@ INFO_S = 1.0
 RETRY_S = 2.0
 # A pilot that has not asked for status this long is not polling: the relay asks instead.
 PILOT_POLL_S = 1.5
+# A screen that does not take its bytes this fast is let go, so it never holds up the machine loop.
+SCREEN_SEND_TIMEOUT_S = 0.5
+PILOT_SEND_TIMEOUT_S = 2.0
+# A pilot whose link died without a word (a Mac asleep, another Wi-Fi) is let go after about
+# KEEPALIVE_IDLE_S + KEEPALIVE_COUNT × KEEPALIVE_INTERVAL_S seconds.
+KEEPALIVE_IDLE_S, KEEPALIVE_INTERVAL_S, KEEPALIVE_COUNT = 10, 5, 3
 
 
 def log(prefix: str, message: str, **fields: object) -> None:
@@ -154,17 +161,29 @@ class Relay:
         self.last_transfer: float | None = None
         self.last_pilot_poll = 0.0
         self.program_running = False
+        self.machine_state: str | None = None
+        self.last_status: float | None = None
+        self.inch = False
+        self.last_pilot_command: float | None = None
         self.stop = threading.Event()
 
     # State seen by the policy and sent to screens.
     def state(self) -> policy.RelayState:
         with self.lock:
-            age = None if self.last_transfer is None else time.monotonic() - self.last_transfer
+            now = time.monotonic()
+
+            def age(stamp: float | None) -> float | None:
+                return None if stamp is None else now - stamp
+
             return policy.RelayState(
                 machine_linked=self.link is not None,
                 pilot_connected=self.pilot is not None,
-                last_transfer_age_s=age,
+                last_transfer_age_s=age(self.last_transfer),
                 program_running=self.program_running,
+                machine_state=self.machine_state,
+                status_age_s=age(self.last_status),
+                inch=self.inch,
+                last_pilot_command_age_s=age(self.last_pilot_command),
             )
 
     def info_frame(self) -> bytes:
@@ -192,6 +211,7 @@ class Relay:
     def drop_link(self) -> None:
         with self.lock:
             link, self.link, self.program_running = self.link, None, False
+            self.machine_state, self.last_status = None, None
         if link is not None:
             try:
                 link.close()
@@ -206,8 +226,9 @@ class Relay:
         with self.screen_lock:
             for screen in screens:
                 try:
-                    screen.sendall(data)
-                except OSError:
+                    screen.sendall(data)  # bounded by SCREEN_SEND_TIMEOUT_S
+                except OSError as exc:
+                    log("WARN:", "screen too slow or gone, letting it go", error=exc)
                     self.forget_screen(screen)
 
     def forget_screen(self, screen: socket.socket) -> None:
@@ -250,8 +271,11 @@ class Relay:
             if pilot is not None:
                 try:
                     pilot.sendall(data)
-                except OSError:
-                    pass  # the pilot's own loop notices and lets go
+                except OSError as exc:
+                    # Part of a frame may have gone: the pilot's decoder would lose step, so the
+                    # pilot is let go rather than fed what follows.
+                    log("WARN:", "send to the pilot failed, letting it go", error=exc)
+                    self.drop_pilot(pilot)
             try:
                 frames = decoder.push(data)
             except makera.FrameError as exc:
@@ -268,6 +292,8 @@ class Relay:
                         running = status.progress is not None
                         with self.lock:
                             changed, self.program_running = self.program_running != running, running
+                            self.machine_state, self.inch = status.state, status.inch
+                            self.last_status = time.monotonic()
                         if changed:
                             self.broadcast_info()
 
@@ -290,7 +316,6 @@ class Relay:
     def serve_pilot(self, client: socket.socket, peer: str) -> None:
         log("OK:", "pilot connected", peer=peer)
         decoder = makera.Decoder()
-        client.settimeout(0.2)
         try:
             while not self.stop.is_set():
                 try:
@@ -312,15 +337,26 @@ class Relay:
                     elif (ftype, payload) == makera.STATUS_QUERY:
                         with self.lock:
                             self.last_pilot_poll = time.monotonic()
+                    else:
+                        with self.lock:
+                            self.last_pilot_command = time.monotonic()
                     self.to_machine(raw)
         except OSError as exc:
             log("WARN:", "pilot link broken", peer=peer, error=exc)
         finally:
-            with self.lock:
-                self.pilot = None
-            client.close()
+            self.drop_pilot(client)
             log("OK:", "pilot left", peer=peer)
             self.broadcast_info()
+
+    def drop_pilot(self, client: socket.socket) -> None:
+        with self.lock:
+            if self.pilot is client:
+                self.pilot = None
+        try:
+            client.shutdown(socket.SHUT_RDWR)  # wakes the pilot's loop if another thread drops it
+        except OSError:
+            pass
+        client.close()
 
     # Screen → machine, through the policy.
     def serve_screen(self, client: socket.socket, peer: str) -> None:
@@ -329,7 +365,10 @@ class Relay:
         try:
             client.sendall(self.info_frame())
             while not self.stop.is_set():
-                data = client.recv(4096)
+                try:
+                    data = client.recv(4096)
+                except socket.timeout:
+                    continue
                 if not data:
                     break
                 try:
@@ -366,15 +405,39 @@ class Relay:
                 log("WARN:", "pilot refused: another one is connected", peer=peer)
                 client.close()
                 continue
+            keepalive(client)
+            # Bounds both the pilot's reads and the machine loop's sends to it.
+            client.settimeout(PILOT_SEND_TIMEOUT_S)
             self.broadcast_info()
             threading.Thread(target=self.serve_pilot, args=(client, peer), daemon=True).start()
 
     def accept_screens(self, server: socket.socket) -> None:
         while not self.stop.is_set():
             client, addr = server.accept()
+            client.settimeout(SCREEN_SEND_TIMEOUT_S)
             with self.lock:
                 self.screens.add(client)
             threading.Thread(target=self.serve_screen, args=(client, f"{addr[0]}:{addr[1]}"), daemon=True).start()
+
+
+def keepalive(client: socket.socket) -> None:
+    client.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+    for option, value in (("TCP_KEEPIDLE", KEEPALIVE_IDLE_S), ("TCP_KEEPINTVL", KEEPALIVE_INTERVAL_S), ("TCP_KEEPCNT", KEEPALIVE_COUNT)):
+        if hasattr(socket, option):
+            client.setsockopt(socket.IPPROTO_TCP, getattr(socket, option), value)
+
+
+def fatal_on_error(target):
+    """A thread that dies takes the process with it, so systemd restarts the relay."""
+
+    def run(*args) -> None:
+        try:
+            target(*args)
+        except Exception as exc:
+            log("ERREUR:", "relay thread failed, exiting", thread=target.__name__, error=repr(exc))
+            os._exit(1)
+
+    return run
 
 
 def announce(name: str, port: int, relay: Relay) -> None:
@@ -427,7 +490,7 @@ def main() -> int:
         return 2
     relay = Relay(args.upstream)
     for target, extra in ((relay.machine_loop, ()), (relay.ticker, ()), (relay.accept_pilots, (pilots,)), (relay.accept_screens, (screens,))):
-        threading.Thread(target=target, args=extra, daemon=True).start()
+        threading.Thread(target=fatal_on_error(target), args=extra, daemon=True).start()
     if args.name:
         threading.Thread(target=announce, args=(args.name, args.port, relay), daemon=True).start()
     log("OK:", "relay listening", pilot=f"{args.listen}:{args.port}", screens=f"{args.screen_listen}:{args.screen_port}", upstream=args.upstream, announce=args.name or "none")

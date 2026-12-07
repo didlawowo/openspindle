@@ -2,8 +2,10 @@
 
 The Mac (the pilot) drives the machine. A screen reads what the machine says and may always
 stop it. It may jog, unlock and reset only while nobody is sending or playing a program: no
-file transfer from the pilot for TRANSFER_QUIET_S seconds and no program progress (P:) in the
-last status report.
+file transfer from the pilot for TRANSFER_QUIET_S seconds, no other command from the pilot for
+PILOT_QUIET_S seconds, no program progress (P:) in the last status report, and a recent status
+that shows the machine at rest (Idle or Alarm). A jog also needs Idle and millimetres: the
+screen's distances are in millimetres, and the controller reads them in its own unit mode.
 """
 
 from __future__ import annotations
@@ -14,6 +16,9 @@ from dataclasses import dataclass
 from makera import COMMAND, CONTROL, FILE_FIRST, FILE_LAST
 
 TRANSFER_QUIET_S = 5.0
+PILOT_QUIET_S = 2.0
+STATUS_FRESH_S = 2.0
+AT_REST = ("Idle", "Alarm")
 
 # The Makera adapter's jog limits (src/machine/firmware/makera/adapter.ts): 0.01 to 10 mm,
 # speed scale 0.01 to 0.25. One axis per jog, as the adapter sends it.
@@ -33,6 +38,10 @@ class RelayState:
     pilot_connected: bool
     last_transfer_age_s: float | None  # seconds since the pilot's last file frame, None if never
     program_running: bool  # the last status report carried P:
+    machine_state: str | None = "Idle"  # the last status report's state, None if none yet
+    status_age_s: float | None = 0.0  # seconds since that report, None if none yet
+    inch: bool = False  # the last status report showed inch mode (G20)
+    last_pilot_command_age_s: float | None = None  # seconds since the pilot's last command, None if never
 
 
 def program_busy(state: RelayState) -> bool:
@@ -46,9 +55,31 @@ def program_busy(state: RelayState) -> bool:
     )
 
 
+def pilot_active(state: RelayState) -> bool:
+    """True while the pilot has just sent a command (a jog, a play): its motion is not the screen's."""
+    return (
+        state.pilot_connected
+        and state.last_pilot_command_age_s is not None
+        and state.last_pilot_command_age_s < PILOT_QUIET_S
+    )
+
+
+def at_rest(state: RelayState) -> bool:
+    """A recent status report shows the machine at rest."""
+    return (
+        state.status_age_s is not None
+        and state.status_age_s < STATUS_FRESH_S
+        and state.machine_state in AT_REST
+    )
+
+
 def manual_allowed(state: RelayState) -> bool:
     """Jog, unlock and reset from a screen."""
-    return state.machine_linked and not program_busy(state)
+    return state.machine_linked and not program_busy(state) and not pilot_active(state) and at_rest(state)
+
+
+def jog_allowed(state: RelayState) -> bool:
+    return manual_allowed(state) and state.machine_state == "Idle" and not state.inch
 
 
 def is_file_frame(ftype: int) -> bool:
@@ -79,9 +110,17 @@ def screen_frame_verdict(ftype: int, payload: bytes, state: RelayState) -> str:
     if ftype != COMMAND:
         return "frame type not allowed"
     text = payload.decode("latin-1").strip()
-    manual = text.encode() in (UNLOCK, RESET) or valid_jog(text)
-    if not manual:
+    jog = valid_jog(text)
+    if not jog and text.encode() not in (UNLOCK, RESET):
         return "command not allowed"
-    if not manual_allowed(state):
+    if program_busy(state):
         return "a program is being sent or played"
+    if pilot_active(state):
+        return "the pilot has just sent a command"
+    if not at_rest(state):
+        return "the machine is not at rest"
+    if jog and state.machine_state != "Idle":
+        return "jog needs Idle"
+    if jog and state.inch:
+        return "the controller is in inches"
     return "forward"

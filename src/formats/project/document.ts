@@ -26,8 +26,9 @@ import { PROJECT_LIMITS } from "./step-nc"
  * Version 9: bed coordinates are from Anchor 1, with Z 0 on the MDF bed's top.
  * Version 10: a probing operation's strategy is what it does, not who writes its NC.
  * Version 11: an operation can be suppressed, which an earlier version would run.
+ * Version 12: stock can have through-cutouts.
  */
-export const PROJECT_SCHEMA_VERSION = 11
+export const PROJECT_SCHEMA_VERSION = 12
 
 /** The workspace fields a project stores exactly as the workspace holds them. */
 type WorkspaceData = Pick<

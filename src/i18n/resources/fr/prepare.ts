@@ -335,6 +335,13 @@ export const frPrepare: UiResources["prepare"] = {
     none: "Aucune matière",
     choose: "Choisir la matière",
     remove: "Retirer la matière",
+    cutouts: "Découpes traversantes",
+    cutoutX: "X depuis le coin",
+    cutoutY: "Y depuis le coin",
+    addCutout: "Ajouter une découpe",
+    saveCutout: "Enregistrer la découpe",
+    removeCutout: "Supprimer la découpe",
+    invalidCutout: "La découpe est invalide.",
   },
   tools: {
     table: "Table des outils",

@@ -2,7 +2,7 @@
 
 The Raspberry Pi beside the Makera Z1 links to the machine over USB and serves that link on the network. Its 4-inch touch screen (480 × 320 SPI, XPT2046 resistive touch) shows the machine's state, and jogs, stops and resets it, through the same link.
 
-- `z1_relay.py`: the relay. One link to the machine (the Z1's USB device on the Pi, or a TCP address for testing), one pilot (OpenSpindle on the Mac, port 2222) and any number of screens (port 2224, local only by default). It announces the machine on UDP 3333 under its name, so OpenSpindle knows it as the same machine.
+- `z1_relay.py`: the relay. One link to the machine (the Z1's USB device on the Pi, or a TCP address for testing), one pilot (OpenSpindle on the Mac, port 2222) and any number of screens (port 2224, local only by default). With `--name`, it announces the machine on UDP 3333 under the name the machine itself announces over Wi-Fi (`Makera_Z1_FE80` in `z1-relay.service`), so OpenSpindle knows it as the same machine whichever way it connects; a plate set up for the Z1 then follows it through the Pi.
 - `panel.py`: the screen's program, in pygame. On the Pi it draws on the screen's framebuffer and reads its touch device (`fbscreen.py`), since the SPI screen has no DRM output; `--window` opens a 480 × 320 window instead.
 - `policy.py`: what a screen may do, and when. `makera.py`: Makera framing and status reports.
 - `z1-relay.service`, `pi-panel.service`: their systemd units; `99-makera-z1.rules`: the udev rule that lets the relay open the Z1 without root.
@@ -37,11 +37,11 @@ Against the Z1 simulator, without a machine, from the repository root:
 
 ```
 npm run sim:z1 -- --port 2242 --camera-port 2243 --name pi-panel-sim
-python3 tools/pi-panel/z1_relay.py --upstream tcp://127.0.0.1:2242 --listen 127.0.0.1 --port 2232 --name ''
+python3 tools/pi-panel/z1_relay.py --upstream tcp://127.0.0.1:2242 --listen 127.0.0.1 --port 2232
 uv run --with pygame tools/pi-panel/panel.py --window
 ```
 
-`--name ''` keeps the relay from announcing itself on the network. OpenSpindle can connect to the relay as the pilot at 127.0.0.1:2232.
+Without `--name` the relay does not announce itself on the network. OpenSpindle can connect to the relay as the pilot at 127.0.0.1:2232.
 
 `uv run --with pytest pytest tools/pi-panel` runs the policy's tests.
 

@@ -164,7 +164,7 @@ class Relay:
         self.program_running = False
         self.machine_state: str | None = None
         self.last_status: float | None = None
-        self.inch = False
+        self.inch: bool | None = None
         self.last_pilot_command: float | None = None
         self.stop = threading.Event()
 
@@ -213,7 +213,7 @@ class Relay:
     def drop_link(self) -> None:
         with self.lock:
             link, self.link, self.program_running = self.link, None, False
-            self.machine_state, self.last_status = None, None
+            self.machine_state, self.last_status, self.inch = None, None, None
         if link is not None:
             try:
                 link.close()

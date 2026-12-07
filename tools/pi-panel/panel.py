@@ -7,8 +7,9 @@ state, alarm and tool, and while a program plays its line, percentage and elapse
 time left is not shown: only OpenSpindle on the Mac knows it, and it does not send it.
 
 Stop shows while the relay is linked to a machine and is hidden otherwise. Jog (0.1, 1 or
-10 mm at 2, 10 or 25 % speed), unlock and reset are greyed while a program is sent or played;
-reset asks before it reboots the controller. A press sends one command; nothing is sent again
+10 mm at 2, 10 or 25 % speed), unlock and reset are greyed while a program is sent or played,
+the Mac has just sent a command or the machine is not at rest; jog also needs Idle and
+millimetres. A greyed control says why. Reset asks before it reboots the controller. A press sends one command; nothing is sent again
 by itself.
 
   panel.py --window                  a 480 × 320 window, for a computer

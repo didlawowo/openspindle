@@ -199,3 +199,12 @@ def test_openspindle_polls_do_not_count_as_pilot_commands(ftype, payload):
 
 def test_jog_is_refused_when_the_unit_mode_is_unknown():
     assert policy.screen_frame_verdict(makera.COMMAND, JOG, _relay_state(inch=None)) != "forward"
+
+
+@pytest.mark.parametrize(
+    "ftype,payload",
+    [(makera.COMMAND, JOG), (makera.COMMAND, policy.UNLOCK), (makera.COMMAND, b"diagnose2"), (makera.CONTROL, b"\x18")],
+    ids=["jog", "deverrouillage", "autre_commande", "arret"],
+)
+def test_pilot_commands_are_not_polls(ftype, payload):
+    assert not policy.is_pilot_query(ftype, payload)

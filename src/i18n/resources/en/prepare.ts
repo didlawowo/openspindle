@@ -326,6 +326,13 @@ export const enPrepare = {
     none: "No stock",
     choose: "Choose stock",
     remove: "Remove stock",
+    cutouts: "Through-cutouts",
+    cutoutX: "X from stock corner",
+    cutoutY: "Y from stock corner",
+    addCutout: "Add cut-out",
+    saveCutout: "Save cut-out",
+    removeCutout: "Remove cut-out",
+    invalidCutout: "The cut-out is invalid.",
   },
   tools: {
     table: "Tool table",

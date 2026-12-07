@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { z } from "zod"
 import { useTranslation } from "react-i18next"
 import type { TFunction } from "i18next"
 import { Check, Plus } from "lucide-react"
@@ -31,6 +32,7 @@ import { AppDialog } from "@/features/shell/app-dialog"
 import { STOCK_MATERIALS, StockSchema } from "@/domain/stock/stock"
 import type { Stock } from "@/domain/stock/stock"
 import { StockSwatch } from "./stock-swatch"
+import { CutoutFields } from "./cutout-fields"
 
 const MATERIAL_OPTIONS = STOCK_MATERIALS.map((material) => ({
   value: material,
@@ -38,11 +40,9 @@ const MATERIAL_OPTIONS = STOCK_MATERIALS.map((material) => ({
 }))
 
 const customStockSchema = (t: TFunction<"prepare">) =>
-  StockSchema.pick({
-    name: true,
-    material: true,
-  }).extend({
+  z.object({
     name: StockSchema.shape.name.max(45, t("stock.nameTooLong")),
+    material: StockSchema.shape.material,
   })
 
 const dimensions = (stock: Stock) =>
@@ -151,6 +151,22 @@ export function StockDialog({
   )
   const [chosenId, setChosenId] = useState(current?.id)
   const chosen = stocks.find((stock) => stock.id === chosenId)
+  const editStock = (next: Stock) => {
+    const command: WorkspaceCommand =
+      chosen?.id === current?.id && current
+        ? {
+            type: "plate.setup",
+            plateId,
+            patch: { stock: next, stockSource: "assigned" },
+          }
+        : {
+            type: "library.stocks",
+            stocks: stocks.map((stock) => (stock.id === next.id ? next : stock)),
+          }
+    const result = workspace.dispatch(command)
+    if (!result.ok) toast.error(result.error)
+  }
+  const edited = chosen?.id === current?.id ? current : chosen
   const use = () => {
     if (!chosen) return
     const commands: WorkspaceCommand[] = [
@@ -258,6 +274,9 @@ export function StockDialog({
             )
           })}
         </div>
+        {edited && (
+          <CutoutFields key={edited.id} stock={edited} onChange={editStock} />
+        )}
         <CustomStockForm
           onAdd={(stock) => {
             workspace.dispatch({

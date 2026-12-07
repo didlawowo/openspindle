@@ -47,7 +47,7 @@ uv run --with pygame tools/pi-panel/panel.py --window
 
 ## Install on the Pi
 
-These steps need root on the Pi, and the screen itself first: its overlay and checks are in docs/panel.md, "Installing the 4-inch screen on the Pi" ([pull request #84](https://github.com/didlawowo/openspindle/pull/84) until it is merged).
+These steps need root on the Pi, and the screen itself first: its overlay and checks are in docs/panel.md, "Installing the 4-inch screen on the Pi".
 
 1. Stop the earlier bridge if it runs: `sudo systemctl disable --now z1-usb-pont.service`
 2. Accounts and fonts: `sudo useradd --system --no-create-home --groups video,input pi-panel`, `sudo useradd --system --no-create-home --groups plugdev z1pont` if the earlier bridge did not create it, and `sudo apt install fonts-dejavu-core fontconfig` (Raspberry Pi OS Lite has no fonts; pygame finds them through `fc-list`).

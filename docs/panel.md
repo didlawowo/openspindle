@@ -4,7 +4,7 @@ The panel is the 4-inch touch screen on the Raspberry Pi that sits beside the Ma
 
 ## Installing the 4-inch screen on the Pi
 
-This section sets up the Waveshare 4inch RPi LCD (C), a 480 × 320 touch screen that sits on the GPIO header of a Raspberry Pi 4, so the Pi shows its console on it and reads touches. It covers the screen only; installing the panel program on the Pi is a separate step. The steps need root on the Pi.
+This section sets up the Waveshare 4inch RPi LCD (C), a 480 × 320 touch screen that sits on the GPIO header of a Raspberry Pi 4, so the Pi shows its console on it and reads touches. It covers the screen only. The steps need root on the Pi.
 
 ### Which screen this is
 

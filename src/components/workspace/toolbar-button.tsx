@@ -10,16 +10,16 @@ import {
 } from "@/components/ui/tooltip"
 
 type ToolbarControlProps = {
-  /** The control's accessible name, and the title of its tooltip. */
+  /** The control's visible and accessible name. */
   label: string
-  /** What the control does, under its title. */
+  /** What the control does. */
   description: string
 }
 
 /**
- * The tooltip of an icon-only toolbar control: its name, and what it does or why it is
- * unavailable. Disabled controls receive no pointer or focus events, so the reason lives on a
- * focusable wrapper.
+ * The tooltip of a toolbar control: what it does or why it is unavailable.
+ * Disabled controls receive no pointer or focus events, so the reason lives on a focusable
+ * wrapper.
  */
 function ToolbarTooltip({
   id,
@@ -41,7 +41,7 @@ function ToolbarTooltip({
       closeOnClick={false}
       render={
         <span
-          className="inline-flex"
+          className="inline-flex shrink-0"
           role="group"
           aria-label={t("unavailable", { label })}
           aria-describedby={id}
@@ -57,13 +57,7 @@ function ToolbarTooltip({
   return (
     <Tooltip>
       {trigger}
-      <TooltipContent
-        id={id}
-        side="bottom"
-        sideOffset={8}
-        className="flex-col items-start gap-0.5"
-      >
-        <span className="font-medium">{label}</span>
+      <TooltipContent id={id} side="bottom" sideOffset={8}>
         {text}
       </TooltipContent>
     </Tooltip>
@@ -71,12 +65,13 @@ function ToolbarTooltip({
 }
 
 /**
- * An icon-only toolbar button; hovering or focusing it shows its name and what it does, or why
- * it is unavailable.
+ * A labelled toolbar button; hovering or focusing it shows what it does or why it is
+ * unavailable.
  */
 export function ToolbarButton({
   label,
   description,
+  children,
   reason = null,
   ...props
 }: ComponentProps<typeof Button> &
@@ -94,24 +89,28 @@ export function ToolbarButton({
       control={
         <Button
           variant="ghost"
-          size="icon-lg"
+          size="lg"
           {...props}
           aria-label={label}
           disabled={reason !== null}
           aria-describedby={id}
-        />
+        >
+          {children}
+          <span className="font-sans">{label}</span>
+        </Button>
       }
     />
   )
 }
 
 /**
- * An icon-only toolbar toggle, the size of a toolbar button; hovering or focusing it shows its
- * name and what it does, or why it is unavailable.
+ * A labelled toolbar toggle, the height of a toolbar button; hovering or focusing it shows
+ * what it does or why it is unavailable.
  */
 export function ToolbarToggle({
   label,
   description,
+  children,
   reason,
   ...props
 }: ComponentProps<typeof Toggle> &
@@ -129,12 +128,15 @@ export function ToolbarToggle({
       control={
         <Toggle
           size="lg"
-          className="px-2"
+          className="shrink-0"
           {...props}
           aria-label={label}
           disabled={reason !== null}
           aria-describedby={id}
-        />
+        >
+          {children}
+          <span className="font-sans">{label}</span>
+        </Toggle>
       }
     />
   )

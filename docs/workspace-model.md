@@ -6,6 +6,10 @@ All plates share one project device (`WorkspaceProject.profile`). Device selecti
 
 Fixture definitions live once in the shared fixture library (`FixtureLibrary.definitions`). Bed setups reference definitions by id with their own enabled state, position and rotation. Compatibility is by machine type (All, Z1, Carvera or Carvera Air); it determines which definitions Prepare offers, independently of the selected bed arrangement. Fixture library version 4 migrates older profile-owned definitions and preserves models and distinct variants ([models](models.md#compatibility-and-bed-defaults)).
 
+## Prepare toolbar
+
+The toolbar above the 3D view shows each tool's icon and name, in the chosen interface language. Hover over a tool to see what it does or why it is unavailable. The toolbar scrolls sideways when there is not enough room for every tool.
+
 ## Plates
 
 A plate is one setup on the machine bed and the program machined from it. Its `name` is empty until the user gives it one; until then it shows as "Plate N", numbered by its place in the workspace (`plateLabel`). The plate that replaces a new project's empty plate takes the name given to that one (`plates.add`). Importing programs into a plate without a name names it after the first program (`programName`, `src/app/workspace/import-plan.ts`): its Fusion NC program's name, else its file's name without the extension.

@@ -78,10 +78,6 @@ def manual_allowed(state: RelayState) -> bool:
     return state.machine_linked and not program_busy(state) and not pilot_active(state) and at_rest(state)
 
 
-def jog_allowed(state: RelayState) -> bool:
-    return manual_allowed(state) and state.machine_state == "Idle" and not state.inch
-
-
 def is_file_frame(ftype: int) -> bool:
     return FILE_FIRST <= ftype <= FILE_LAST
 

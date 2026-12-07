@@ -427,12 +427,26 @@ def main() -> int:
     parser.add_argument("--touch-swapxy", action="store_true", help="swap the touch axes")
     parser.add_argument("--touch-invx", action="store_true", help="reverse the touch X axis")
     parser.add_argument("--touch-invy", action="store_true", help="reverse the touch Y axis")
+    parser.add_argument(
+        "--touch-calibration",
+        metavar="XMIN,XMAX,YMIN,YMAX",
+        help="raw touch values at the visible edges (before swapxy); the device's full range by default",
+    )
     args = parser.parse_args()
     try:
         address = parse_address(args.relay)
     except ValueError as exc:
         log("ERREUR:", str(exc))
         return 2
+    calibration = None
+    if args.touch_calibration:
+        try:
+            calibration = tuple(int(v) for v in args.touch_calibration.split(","))
+        except ValueError:
+            calibration = ()
+        if len(calibration) != 4:
+            log("ERREUR:", "--touch-calibration takes four integers", value=args.touch_calibration)
+            return 2
     framebuffer = None
     touch = None
     if not args.window:
@@ -441,7 +455,7 @@ def main() -> int:
         os.environ["SDL_VIDEODRIVER"] = "dummy"
         try:
             framebuffer = fbscreen.Framebuffer(fbscreen.find_framebuffer())
-            touch = fbscreen.Touch(fbscreen.find_touch(), WIDTH, HEIGHT, args.touch_swapxy, args.touch_invx, args.touch_invy)
+            touch = fbscreen.Touch(fbscreen.find_touch(), WIDTH, HEIGHT, args.touch_swapxy, args.touch_invx, args.touch_invy, calibration)
         except (OSError, ValueError, StopIteration) as exc:
             log("ERREUR:", "the Pi's screen is not usable", error=exc)
             return 1

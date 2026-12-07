@@ -93,7 +93,16 @@ def eviocgabs(axis: int) -> int:
 class Touch:
     """Reads the touch device in a thread; each finger coming down is one tap in `taps`."""
 
-    def __init__(self, path: str, width: int, height: int, swapxy: bool, invx: bool, invy: bool):
+    def __init__(
+        self,
+        path: str,
+        width: int,
+        height: int,
+        swapxy: bool,
+        invx: bool,
+        invy: bool,
+        calibration: tuple[int, int, int, int] | None = None,
+    ):
         self.path, self.width, self.height = path, width, height
         self.swapxy, self.invx, self.invy = swapxy, invx, invy
         self.taps: queue.SimpleQueue[tuple[int, int]] = queue.SimpleQueue()
@@ -102,6 +111,9 @@ class Touch:
         for axis in (ABS_X, ABS_Y):
             info = ABSINFO.unpack(fcntl.ioctl(self.device, eviocgabs(axis), bytes(ABSINFO.size)))
             self.ranges[axis] = (info[1], info[2])
+        if calibration is not None:
+            # The raw values at the panel's visible edges, narrower than what the device reports.
+            self.ranges = {ABS_X: calibration[:2], ABS_Y: calibration[2:]}
         log("OK:", "touch opened", device=path, x=self.ranges[ABS_X], y=self.ranges[ABS_Y])
 
     def to_screen(self, raw_x: int, raw_y: int) -> tuple[int, int]:

@@ -5,11 +5,14 @@ Wants=z1-relay.service
 
 [Service]
 User=pi-panel
-SupplementaryGroups=video render input
+SupplementaryGroups=video input
 Environment=TZ=Europe/Paris
 Environment=PYTHONUNBUFFERED=1
-Environment=SDL_VIDEODRIVER=kmsdrm
-ExecStart=/opt/pi-panel/.venv/bin/python /opt/pi-panel/panel.py --relay 127.0.0.1:2224
+ExecStart=/opt/pi-panel/.venv/bin/python /opt/pi-panel/panel.py --relay 127.0.0.1:2224 --touch-swapxy --touch-invx --touch-calibration 420,3740,485,3820
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
 Restart=always
 RestartSec=3
 

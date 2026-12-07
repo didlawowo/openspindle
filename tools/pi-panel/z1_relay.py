@@ -48,6 +48,7 @@ PILOT_SEND_TIMEOUT_S = 2.0
 # A pilot whose link died without a word (a Mac asleep, another Wi-Fi) is let go after about
 # KEEPALIVE_IDLE_S + KEEPALIVE_COUNT × KEEPALIVE_INTERVAL_S seconds.
 KEEPALIVE_IDLE_S, KEEPALIVE_INTERVAL_S, KEEPALIVE_COUNT = 10, 5, 3
+USER_TIMEOUT_MS = 25000
 
 
 def log(prefix: str, message: str, **fields: object) -> None:
@@ -193,6 +194,7 @@ class Relay:
             pilot=state.pilot_connected,
             busy=policy.program_busy(state),
             manual=policy.manual_allowed(state),
+            reason=policy.manual_refusal(state),
         )
 
     def to_machine(self, raw: bytes) -> bool:
@@ -287,7 +289,11 @@ class Relay:
                 self.send_screens(b"".join(raw for _, _, raw in frames))
             for ftype, payload, _ in frames:
                 if ftype == makera.STATUS:
-                    status = makera.parse_status(payload)
+                    try:
+                        status = makera.parse_status(payload)
+                    except (ValueError, OverflowError) as exc:
+                        log("WARN:", "unreadable status report", error=exc)
+                        status = None
                     if status is not None:
                         running = status.progress is not None
                         with self.lock:
@@ -334,7 +340,7 @@ class Relay:
                     if policy.is_file_frame(ftype):
                         with self.lock:
                             self.last_transfer = time.monotonic()
-                    elif (ftype, payload) == makera.STATUS_QUERY:
+                    elif policy.is_pilot_query(ftype, payload):
                         with self.lock:
                             self.last_pilot_poll = time.monotonic()
                     else:
@@ -425,6 +431,9 @@ def keepalive(client: socket.socket) -> None:
     for option, value in (("TCP_KEEPIDLE", KEEPALIVE_IDLE_S), ("TCP_KEEPINTVL", KEEPALIVE_INTERVAL_S), ("TCP_KEEPCNT", KEEPALIVE_COUNT)):
         if hasattr(socket, option):
             client.setsockopt(socket.IPPROTO_TCP, getattr(socket, option), value)
+    # Keepalive probes wait while sent bytes are unacknowledged; this bounds that case too.
+    if hasattr(socket, "TCP_USER_TIMEOUT"):
+        client.setsockopt(socket.IPPROTO_TCP, socket.TCP_USER_TIMEOUT, USER_TIMEOUT_MS)
 
 
 def fatal_on_error(target):

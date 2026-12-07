@@ -9,6 +9,7 @@ shows is read here.
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass, field
 
 CONTROL = 0xA1
@@ -99,7 +100,7 @@ class Status:
     progress: tuple[int, float, float] | None = None
     tool: int | None = None
     requested_tool: int | None = None
-    inch: bool = False
+    inch: bool | None = None  # None while the C field is missing or incomplete
     fields: dict[str, list[str]] = field(default_factory=dict)
 
 
@@ -108,9 +109,11 @@ STATES = {"Idle", "Run", "Hold", "Home", "Alarm", "Sleep", "Pause", "Wait", "Too
 
 def _number(text: str | None) -> float | None:
     try:
-        return float(text) if text is not None and text.strip() else None
+        value = float(text) if text is not None and text.strip() else None
     except ValueError:
         return None
+    # nan and inf are not readings: int() of them would raise further on.
+    return value if value is None or math.isfinite(value) else None
 
 
 def _position(values: list[str] | None, scale: float) -> tuple[float, ...] | None:
@@ -139,7 +142,8 @@ def parse_status(payload: bytes) -> Status | None:
         if sep:
             values[key] = rest.split(",")
     c = values.get("C", [])
-    inch = len(c) > 2 and c[2] == "1"
+    # The unit mode is known only from a whole C field, as OpenSpindle reads it (status.ts).
+    inch = c[2] == "1" if len(c) == 4 and c[2] in ("0", "1") else None
     scale = 25.4 if inch else 1.0
     progress = None
     p = [_number(v) for v in values.get("P", [])]

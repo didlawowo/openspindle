@@ -138,8 +138,9 @@ class Touch:
             try:
                 data = os.read(self.device, EVENT.size * 32)
             except OSError as exc:
-                log("ERREUR:", "touch read failed", device=self.path, error=exc)
-                return
+                # Without touch the screen's Stop is out of reach: exit, so systemd restarts it.
+                log("ERREUR:", "touch read failed, exiting", device=self.path, error=exc)
+                os._exit(1)
             for offset in range(0, len(data) - EVENT.size + 1, EVENT.size):
                 _, _, etype, code, value = EVENT.unpack_from(data, offset)
                 if etype == EV_ABS and code in position:
@@ -154,4 +155,11 @@ class Touch:
                     self.taps.put(tap)
 
     def start(self) -> None:
-        threading.Thread(target=self.run, daemon=True).start()
+        threading.Thread(target=self.run_or_exit, daemon=True).start()
+
+    def run_or_exit(self) -> None:
+        try:
+            self.run()
+        except Exception as exc:
+            log("ERREUR:", "touch thread failed, exiting", error=repr(exc))
+            os._exit(1)

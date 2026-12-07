@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from makera import COMMAND, CONTROL, FILE_FIRST, FILE_LAST
+from makera import COMMAND, CONTROL, FILE_FIRST, FILE_LAST, STATUS_QUERY
 
 TRANSFER_QUIET_S = 5.0
 PILOT_QUIET_S = 2.0
@@ -38,9 +38,9 @@ class RelayState:
     pilot_connected: bool
     last_transfer_age_s: float | None  # seconds since the pilot's last file frame, None if never
     program_running: bool  # the last status report carried P:
-    machine_state: str | None = "Idle"  # the last status report's state, None if none yet
-    status_age_s: float | None = 0.0  # seconds since that report, None if none yet
-    inch: bool = False  # the last status report showed inch mode (G20)
+    machine_state: str | None = None  # the last status report's state, None if none yet
+    status_age_s: float | None = None  # seconds since that report, None if none yet
+    inch: bool | None = None  # the last status report's unit mode (G20), None if unknown
     last_pilot_command_age_s: float | None = None  # seconds since the pilot's last command, None if never
 
 
@@ -76,6 +76,24 @@ def at_rest(state: RelayState) -> bool:
 def manual_allowed(state: RelayState) -> bool:
     """Jog, unlock and reset from a screen."""
     return state.machine_linked and not program_busy(state) and not pilot_active(state) and at_rest(state)
+
+
+def is_pilot_query(ftype: int, payload: bytes) -> bool:
+    """OpenSpindle's read-only polls: the status query and `diagnose`, sent every second."""
+    return (ftype, payload) == STATUS_QUERY or (ftype == COMMAND and payload.strip() == b"diagnose")
+
+
+def manual_refusal(state: RelayState) -> str | None:
+    """Why a screen's jog, unlock and reset are refused now, or None when they are allowed."""
+    if not state.machine_linked:
+        return "No machine"
+    if program_busy(state):
+        return "A program is being sent or played"
+    if pilot_active(state):
+        return "The Mac has just sent a command"
+    if not at_rest(state):
+        return "The machine is not at rest"
+    return None
 
 
 def is_file_frame(ftype: int) -> bool:
@@ -117,6 +135,6 @@ def screen_frame_verdict(ftype: int, payload: bytes, state: RelayState) -> str:
         return "the machine is not at rest"
     if jog and state.machine_state != "Idle":
         return "jog needs Idle"
-    if jog and state.inch:
-        return "the controller is in inches"
+    if jog and state.inch is not False:
+        return "the controller's unit mode is inches or unknown"
     return "forward"

@@ -199,12 +199,9 @@ class Panel:
         if not self.machine:
             return "No machine"
         if not self.info.get("manual"):
-            return "A program is being sent or played"
+            return self.info.get("reason") or "Not allowed now"
         if self.status is None:
             return "Waiting for the machine's status"
-        if self.status.inch:
-            # Jog distances follow the controller's unit mode; the screen works in millimetres.
-            return "The controller is in inches (G20)"
         return None
 
     # ── Input ───────────────────────────────────────────────────────────
@@ -341,7 +338,9 @@ class Panel:
     def draw_controls(self, surface) -> None:
         reason = self.blocked_reason()
         state = self.status.state if self.status else None
-        can_jog = reason is None and state == "Idle"
+        # Jog distances follow the controller's unit mode; the screen works in millimetres.
+        millimetres = self.status is not None and self.status.inch is False
+        can_jog = reason is None and state == "Idle" and millimetres
         size, gap, x0, y0 = 50, 4, 8, 42
         pad = {
             (1, 0): ("jog:Y:-", "Y−"),
@@ -373,6 +372,8 @@ class Panel:
             self.text(surface, "Alarm: unlock or reset before jogging", (10, 214), self.font, AMBER)
         elif state != "Idle":
             self.text(surface, f"Jog waits for Idle (now {state})", (10, 214), self.font, AMBER)
+        elif not millimetres:
+            self.text(surface, "Jog needs millimetres: the unit mode is inches or unknown", (10, 214), self.font, AMBER)
 
     def draw_confirm(self, surface) -> None:
         pg = self.pg

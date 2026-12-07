@@ -15,6 +15,9 @@ def _relay_state(
         pilot_connected=pilot_connected,
         last_transfer_age_s=last_transfer_age_s,
         program_running=program_running,
+        machine_state="Idle",
+        status_age_s=0.0,
+        inch=False,
     )
 
 

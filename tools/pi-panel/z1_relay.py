@@ -16,7 +16,7 @@ computer, a TCP address such as the Z1 simulator's (`--upstream tcp://127.0.0.1:
 
 The relay never sends a command again by itself and never moves the machine on its own.
 
-On the Pi: z1_relay.py   (USB, announces Makera_Z1_013436 on UDP 3333 as the earlier bridge did)
+On the Pi: z1_relay.py --name <the Z1's own name>   (USB, announced on UDP 3333)
 On a computer, against the simulator:
   z1_relay.py --upstream tcp://127.0.0.1:2222 --listen 127.0.0.1 --port 2232 --name ''
 """
@@ -481,7 +481,11 @@ def main() -> int:
     parser.add_argument("--port", type=int, default=2222, help="pilot port")
     parser.add_argument("--screen-listen", default="127.0.0.1", help="screen address")
     parser.add_argument("--screen-port", type=int, default=2224)
-    parser.add_argument("--name", default="Makera_Z1_013436", help="name announced on UDP 3333; empty for none")
+    parser.add_argument(
+        "--name",
+        default="",
+        help="name announced on UDP 3333, the one the machine announces over Wi-Fi, so OpenSpindle sees one device; empty for none",
+    )
     args = parser.parse_args()
     for port in (args.port, args.screen_port):
         if not 1 <= port <= 65535:

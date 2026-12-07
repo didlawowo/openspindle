@@ -8,7 +8,7 @@ User=pi-panel
 SupplementaryGroups=video input
 Environment=TZ=Europe/Paris
 Environment=PYTHONUNBUFFERED=1
-ExecStart=/opt/pi-panel/.venv/bin/python /opt/pi-panel/panel.py --relay 127.0.0.1:2224 --touch-swapxy --touch-invx --touch-calibration 420,3740,485,3820
+ExecStart=/opt/pi-panel/.venv/bin/python /opt/pi-panel/panel.py --relay 127.0.0.1:2224 --probe-tool 9999 --touch-swapxy --touch-invx --touch-calibration 420,3740,485,3820
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes

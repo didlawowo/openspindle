@@ -2,52 +2,36 @@
 
 ## Installing the 4-inch screen on the Pi
 
-This section sets up a 4-inch touch screen that sits on the GPIO header of a Raspberry Pi 4, so the Pi shows its console on it and reads touches. It covers the screen only; installing OpenSpindle on the Pi is a separate step.
-
-Status: written from the screen's family and the overlays the Raspberry Pi kernel ships, not yet tried on the hardware. The steps need root on the Pi.
+This section sets up the Waveshare 4inch RPi LCD (C), a 480 × 320 touch screen that sits on the GPIO header of a Raspberry Pi 4, so the Pi shows its console on it and reads touches. It covers the screen only; installing the panel program on the Pi is a separate step. The steps need root on the Pi.
 
 ### Which screen this is
 
-The common 4-inch screens that sit on the GPIO header come in two kinds:
+The Waveshare 4inch RPi LCD (C) uses the SPI0 bus: LCD chip select on CE0 (GPIO 8), touch chip select on CE1 (GPIO 7), D/C on GPIO 24, reset on GPIO 25 and the touch interrupt on GPIO 17. Its LCD controller is an ST7796S and its touch controller an XPT2046, which the kernel's `ads7846` driver reads.
 
-- **SPI**, 480 × 320, with a resistive XPT2046 touch controller (Waveshare 4inch RPi LCD (A), "MHS-4.0"). They use only the SPI0 bus and a few pins: LCD chip select on CE0 (GPIO 8), touch chip select on CE1 (GPIO 7), D/C on GPIO 24, reset on GPIO 25 and the touch interrupt (PENIRQ) on GPIO 17.
-- **DPI**, 480 × 800 or 720 × 720, with an I²C capacitive touch controller (Pimoroni HyperPixel 4, Waveshare 4inch DPI). They take almost every GPIO pin.
+The kernel's `piscreen` overlay and a plain `ili9486` setup leave this screen white: they send an ILI9486 init sequence the ST7796S ignores. Waveshare's `waveshare4c` overlay sends the right one, through the fbtft `fb_ili9486` driver.
 
-A screen whose touch controller is an XPT2046 is the SPI kind. Its LCD controller is an ILI9486. The kernel's driver for the XPT2046 is `ads7846`, which is compatible.
-
-Without any overlay, the Pi shows no SPI device (`/dev/spidev*`), no framebuffer and no touch input. A quick read-only check of the touch line: with the board fitted, GPIO 17 reads high even with its pull-down, since the XPT2046 holds PENIRQ high while nothing touches the screen (`pinctrl get 17`).
-
-### Overlays to try
-
-Neither `waveshare35a` nor `mhs40` ships with the kernel, and makers' `LCD-show` scripts rewrite the system: do not use them. The kernel's overlays that fit, in order:
-
-1. **`piscreen`**: an ILI9486 at 480 × 320 on SPI0 CE0 with an `ads7846` touch controller on CE1, D/C on GPIO 24, reset on GPIO 25 and PENIRQ on GPIO 17, the same wiring as the Waveshare 4-inch (A). Its `drm` option selects the DRM driver instead of the older fbtft one.
-2. **`mipi-dbi-spi` with `ads7846`**: the generic DRM driver for SPI panels, if the `piscreen` controller setup shows wrong colours or a garbled picture. It needs the panel's init commands in `/lib/firmware/panel.bin`, built with the `mipi-dbi-cmd` tool from the panel-mipi-dbi project.
+Waveshare's `LCD4C-show` script installs that overlay but also overwrites `config.txt` and removes the KMS graphics driver: do not run it. Copy only the overlay.
 
 ### Steps
 
 1. Keep a copy of the boot configuration: `sudo cp /boot/firmware/config.txt /boot/firmware/config.txt.before-screen`
-2. Add these lines at the end of `/boot/firmware/config.txt`, under `[all]`:
+2. Copy the overlay from Waveshare's repository (`waveshare4c-overlay.dtb` in `waveshareteam/LCD-show`) to the boot partition under the name the kernel expects: `sudo cp waveshare4c-overlay.dtb /boot/firmware/overlays/waveshare4c.dtbo`
+3. Add these lines at the end of `/boot/firmware/config.txt`, under `[all]`, and keep the existing `dtoverlay=vc4-kms-v3d` line:
 
    ```ini
    dtparam=spi=on
-   dtoverlay=piscreen,drm,speed=16000000,rotate=90
+   dtoverlay=waveshare4c,rotate=90
    ```
 
-3. Restart the Pi: `sudo reboot`
-4. Check, after it is back on the network:
-   - display: `kmsprint` lists a 480 × 320 connector besides HDMI, or `ls /sys/class/drm` shows a new card; the console appears on the screen;
+4. Restart the Pi: `sudo reboot`
+5. Check, after it is back on the network:
+   - display: the console appears on the screen; `cat /sys/class/graphics/fb0/name` prints `fb_ili9486` and `cat /sys/class/graphics/fb0/virtual_size` prints `480,320`;
    - touch: `cat /proc/bus/input/devices` lists `ADS7846 Touchscreen`, and `sudo evtest` on its event device prints events while someone touches the screen;
-   - kernel messages: `dmesg | grep -Ei 'ili9486|ads7846|spi'`.
+   - kernel messages: `dmesg | grep -Ei 'fbtft|ili9486|ads7846'`.
 
 ### Orientation and touch
 
-`rotate` takes 0, 90, 180 or 270; 90 gives landscape with the header on the long side. The touch axes follow the overlay's options, added to the same `dtoverlay=piscreen` line:
-
-- `swapxy` when moving a finger across moves the pointer up and down;
-- `invx` or `invy` when one axis runs the wrong way.
-
-Change one option at a time, then restart. If the touch still drifts after that, a libinput calibration matrix in a udev rule corrects it without an interactive tool.
+`rotate` takes 0, 90, 180 or 270; 90 gives landscape. If the touch axes do not follow the picture after a rotation, a libinput calibration matrix in a udev rule corrects them without an interactive tool.
 
 ### Undo
 

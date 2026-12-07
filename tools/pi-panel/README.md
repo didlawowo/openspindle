@@ -11,7 +11,7 @@ This is a separate program for the Pi, not a browser build of OpenSpindle: OpenS
 
 ## What the screen does
 
-- **Follow**: the state, the work position in large figures, the machine position small under it, the alarm and the tool; while a program plays, its line, percentage and elapsed time. The time left is not shown: only OpenSpindle knows it, and it does not send it to the relay.
+- **Follow**: the state, the work position in large figures, the machine position small under it, the alarm and the tool, named "3D probe" when it is the number `--probe-tool` gives (9999 for the Z1 in `pi-panel.service`, as OpenSpindle numbers it); while a program plays, its line, percentage and elapsed time. The time left is not shown: only OpenSpindle knows it, and it does not send it to the relay.
 - **Controls**: jog X, Y and Z by 0.1, 1 or 10 mm at 2, 10 or 25 % of the jog speed, Unlock while the machine is in alarm, and Reset, which asks before it reboots the controller. Presses closer than 0.4 s after a command are dropped (a resistive screen bounces), and Reset's confirmation takes no press in its first 0.6 s.
 - **Stop**, at the bottom right, shown while the relay is linked to a machine and hidden otherwise. It is the controller's halt, not a hardware emergency stop.
 

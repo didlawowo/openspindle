@@ -141,11 +141,12 @@ class RelayClient:
 class Panel:
     """Screen state and drawing. No sockets: `send` is given, frames are pushed in."""
 
-    def __init__(self, send) -> None:
+    def __init__(self, send, probe_tool: int | None = None) -> None:
         import pygame
 
         self.pg = pygame
         self.send = send
+        self.probe_tool = probe_tool  # the machine's tool number for its 3D probe
         self.lock = threading.Lock()
         self.relay_up = False
         self.info: dict = {}
@@ -319,7 +320,7 @@ class Panel:
             self.text(surface, f"Alarm {status.alarm}: unlock or reset on Controls", (10, y), self.font, AMBER)
             y += 26
         if status and status.tool is not None:
-            tool = f"Tool T{status.tool}"
+            tool = f"3D probe (T{status.tool})" if status.tool == self.probe_tool else f"Tool T{status.tool}"
             # The machine asks for the next tool only during a tool change.
             if status.state == "Tool" and status.requested_tool is not None:
                 tool += f" · next T{status.requested_tool}"
@@ -427,6 +428,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--relay", default="127.0.0.1:2224", help="the relay's screen address")
     parser.add_argument("--window", action="store_true", help="a 480 × 320 window instead of the Pi's screen")
+    parser.add_argument("--probe-tool", type=int, help="the machine's tool number for its 3D probe, shown by name")
     parser.add_argument("--touch-swapxy", action="store_true", help="swap the touch axes")
     parser.add_argument("--touch-invx", action="store_true", help="reverse the touch X axis")
     parser.add_argument("--touch-invy", action="store_true", help="reverse the touch Y axis")
@@ -469,7 +471,7 @@ def main() -> int:
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
     pygame.display.set_caption("OpenSpindle Pi panel")
     client: RelayClient
-    panel = Panel(lambda ftype, payload: client.send(ftype, payload))
+    panel = Panel(lambda ftype, payload: client.send(ftype, payload), args.probe_tool)
     client = RelayClient(address, panel.push)
     threading.Thread(target=client.run, daemon=True).start()
     clock = pygame.time.Clock()

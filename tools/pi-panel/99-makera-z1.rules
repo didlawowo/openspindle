@@ -1,0 +1,2 @@
+# The Makera Z1 (303A:4002): the plugdev group opens it, so the relay runs without root.
+SUBSYSTEM=="usb", ATTR{idVendor}=="303a", ATTR{idProduct}=="4002", MODE="0660", GROUP="plugdev"

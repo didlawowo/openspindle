@@ -64,7 +64,9 @@ function CutoutForm({
                   className="font-numeric"
                   disabled={disabled}
                   aria-invalid={!!error}
-                  value={Number.isNaN(field.state.value) ? "" : field.state.value}
+                  value={
+                    Number.isNaN(field.state.value) ? "" : field.state.value
+                  }
                   onBlur={field.handleBlur}
                   onChange={(event) =>
                     field.handleChange(event.currentTarget.valueAsNumber)

@@ -302,14 +302,15 @@ class Panel:
         work = status.work if status else None
         names = ["X", "Y", "Z", "A"][: max(3, len(work) if work else 3)]
         width = (WIDTH - 16 - 6 * (len(names) - 1)) // len(names)
+        values = [work[i] if work and i < len(work) else None for i in range(len(names))]
+        # One size for every card: the figures shrink together when one would be cut.
+        fits = all(self.mono_big.size(fmt_number(v))[0] <= width - 12 for v in values)
+        font = self.mono_big if fits else self.mono_mid
         for index, name in enumerate(names):
             x = 8 + index * (width + 6)
             pg.draw.rect(surface, CARD, (x, 40, width, 64), border_radius=10)
             self.text(surface, name, (x + 8, 45), self.font_small, MUTED)
-            value = work[index] if work and index < len(work) else None
-            # A fourth axis leaves narrower cards: the figures shrink rather than get cut.
-            font = self.mono_big if self.mono_big.size(fmt_number(value))[0] <= width - 12 else self.mono_mid
-            self.text(surface, fmt_number(value), (x + 6, 66), font, TEXT)
+            self.text(surface, fmt_number(values[index]), (x + 6, 66), font, TEXT)
         machine = status.machine if status else None
         if machine:
             parts = "   ".join(f"{n} {fmt_number(v)}" for n, v in zip("XYZA", machine))

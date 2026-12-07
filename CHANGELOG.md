@@ -4,6 +4,12 @@ Every notable change to OpenSpindle, newest first. The project follows
 [semantic versioning](https://semver.org/) and
 [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [0.9.0] — 2026-12-07
+
+### Features
+
+- *(panel)* The Pi's 4-inch screen follows the Z1 through the USB relay, jogs, resets and stops it (#86)
+
 ## [0.8.0] — 2026-12-06
 
 ### Features

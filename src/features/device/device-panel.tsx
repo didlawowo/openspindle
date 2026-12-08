@@ -15,11 +15,7 @@ import { Button } from "@/components/ui/button"
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert"
 import { FieldDescription } from "@/components/ui/field"
 import { Badge } from "@/components/ui/badge"
-import {
-  MachineCommandSchema,
-  isFresh,
-  outsideLimits,
-} from "@/machine/contract"
+import { isFresh } from "@/machine/contract"
 import type { AvailabilityKey, MachineCommand } from "@/machine/contract"
 import {
   useMachineCommand,
@@ -37,6 +33,11 @@ import { DeviceSpindleCard } from "./device-spindle-card"
 import { DeviceStatusCard } from "./device-status-card"
 import { DeviceToolCard } from "./device-tool-card"
 import { MachineDiagnosis } from "./machine-diagnosis"
+import {
+  commandReason,
+  machineState,
+  machineStateText,
+} from "./machine-controls"
 import { ResetMachineDialog } from "./reset-machine-dialog"
 
 export function DevicePanel({
@@ -52,7 +53,7 @@ export function DevicePanel({
   const stop = useStopMachine()
   const reset = useResetMachine()
   const [confirmReset, setConfirmReset] = useState(false)
-  const { availability, activity, features, limits } = snapshot
+  const { activity, features, limits } = snapshot
   const device = snapshot.connection.device
   const telemetry = isFresh(snapshot.telemetry, Date.now())
     ? snapshot.telemetry
@@ -69,14 +70,8 @@ export function DevicePanel({
     return () => clearTimeout(timer)
   }, [notice])
 
-  /** Availability decides; the schema catches out-of-range input before it is sent. */
-  const reason = (key: AvailabilityKey, action?: MachineCommand) => {
-    const entry = availability[key]
-    if (!entry.allowed) return entry.reason ?? t("common.unavailable")
-    if (action && !MachineCommandSchema.safeParse(action).success)
-      return t("panel.rangeError")
-    return action && limits ? outsideLimits(action, limits) : null
-  }
+  const reason = (key: AvailabilityKey, action?: MachineCommand) =>
+    commandReason(snapshot, key, action, t)
   const allowed = (action: MachineCommand) =>
     !pending && reason(action.type, action) === null
   const execute = (action: MachineCommand) => {
@@ -103,15 +98,8 @@ export function DevicePanel({
     run().catch(() => {})
   }
 
-  let state = "Disconnected"
-  if (snapshot.connection.restarting) state = "Restarting"
-  if (device) state = telemetry ? telemetry.state : "Waiting for status"
-  const stateText = (shown: string) => {
-    if (shown === "Disconnected") return t("panel.stateDisconnected")
-    if (shown === "Restarting") return t("panel.stateRestarting")
-    if (shown === "Waiting for status") return t("panel.stateWaiting")
-    return t(`states.${shown}`, { defaultValue: shown })
-  }
+  const state = machineState(snapshot, telemetry)
+  const stateText = (shown: string) => machineStateText(shown, t)
   let actionStatus = notice
   if (activity) actionStatus = `${activity.label}…`
   const failure = stop.error ?? reset.error ?? command.error

@@ -17,7 +17,7 @@ function clockText(seconds: number) {
 }
 
 /** "12:34 left + 2 tool changes": how long the plan takes, and the tool changes on the way. */
-function etaText({ seconds, toolChanges, remaining }: JobEta, t: JobT) {
+export function etaText({ seconds, toolChanges, remaining }: JobEta, t: JobT) {
   const changes =
     toolChanges === 1
       ? t("eta.toolChangesOne")

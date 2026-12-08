@@ -138,6 +138,16 @@ function glowingPipeline(
   return pipeline
 }
 
+/** Optional construction seams; the desktop viewer uses the real services by default. */
+export type BedSceneDependencies = {
+  Stage?: typeof ViewerStage
+  Plate?: typeof PlateView
+  Controls?: typeof OrbitControls
+  Assets?: typeof ViewerAssets
+  pipeline?: typeof glowingPipeline
+  palette?: typeof viewerPalette
+}
+
 /**
  * The Three.js side of the bed viewer. Frames render on demand: after control
  * input (until damping settles), resizes, state changes and asset loads.
@@ -152,6 +162,7 @@ export class BedScene {
   private arrangeLabel: ArrangeLabel | null = null
   private readonly events: BedSceneEvents
   private readonly stage: ViewerStage
+  private readonly Plate: typeof PlateView
   /** The scene through the eye, its glow bloomed over it (`renderPipeline`). */
   private readonly scenePass: PassNode
   private readonly pipeline: RenderPipeline
@@ -225,7 +236,8 @@ export class BedScene {
     problemMarkers: ReadonlyMap<string, HTMLElement>,
     arrangeLabel: { readonly current: HTMLElement | null },
     events: BedSceneEvents,
-    meshes: ModelMeshes
+    meshes: ModelMeshes,
+    dependencies?: BedSceneDependencies
   ) {
     return new BedScene(
       container,
@@ -233,7 +245,8 @@ export class BedScene {
       problemMarkers,
       arrangeLabel,
       events,
-      meshes
+      meshes,
+      dependencies
     )
   }
 
@@ -243,8 +256,15 @@ export class BedScene {
     problemMarkers: ReadonlyMap<string, HTMLElement>,
     arrangeLabel: { readonly current: HTMLElement | null },
     events: BedSceneEvents,
-    meshes: ModelMeshes
+    meshes: ModelMeshes,
+    dependencies: BedSceneDependencies = {}
   ) {
+    const Stage = dependencies.Stage ?? ViewerStage
+    const Controls = dependencies.Controls ?? OrbitControls
+    const Assets = dependencies.Assets ?? ViewerAssets
+    const pipeline = dependencies.pipeline ?? glowingPipeline
+    const palette = dependencies.palette ?? viewerPalette
+    this.Plate = dependencies.Plate ?? PlateView
     this.container = container
     this.labels = labels
     this.problemMarkers = problemMarkers
@@ -261,7 +281,7 @@ export class BedScene {
     this.camera.position
       .copy(bedCenter)
       .add(new THREE.Vector3(...VIEW_DIRECTIONS.perspective))
-    this.stage = new ViewerStage(container, this.frame, {
+    this.stage = new Stage(container, this.frame, {
       unavailable: () => events.error("3D view unavailable."),
       resize: (width, height) => {
         // Resizing a settings panel must preserve the current focus and view scale.
@@ -278,10 +298,10 @@ export class BedScene {
     })
     const { renderer } = this.stage
     this.scenePass = pass(this.stage.scene, this.camera)
-    this.pipeline = glowingPipeline(renderer, this.scenePass)
+    this.pipeline = pipeline(renderer, this.scenePass)
     this.solids = new SolidStyle()
     this.stage.scene.add(this.solids.group)
-    this.controls = new OrbitControls(this.camera, renderer.domElement)
+    this.controls = new Controls(this.camera, renderer.domElement)
     this.controls.target.copy(bedCenter)
     // Damping stays off; if enabled, frames continue until the controls settle.
     this.controls.enableDamping = false
@@ -294,7 +314,7 @@ export class BedScene {
       events.zoomChange(this.camera.zoom)
     )
     this.stage.scene.add(this.emptyGrid)
-    this.assets = new ViewerAssets(
+    this.assets = new Assets(
       {
         bedChange: (machineBed, template) => {
           for (const view of this.views.values())
@@ -306,7 +326,7 @@ export class BedScene {
       meshes
     )
     this.context = {
-      palette: viewerPalette(container),
+      palette: palette(container),
       assets: this.assets,
       invalidate: this.stage.invalidate,
       pixelRatio: renderer.getPixelRatio(),
@@ -622,7 +642,7 @@ export class BedScene {
   }
 
   private addView(plate: ViewerPlate, placement: PlatePlacement) {
-    const view = new PlateView(
+    const view = new this.Plate(
       plate,
       placement,
       this.platePresentation(plate.id),

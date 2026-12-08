@@ -1,3 +1,9 @@
+import { formatMillimetres } from "@/domain/geometry/millimetres"
+import { PLACEMENT_MARGIN, STOCK } from "@/domain/probing/tasks/origin/reach"
+import type {
+  OperationReach,
+  ReachHazard,
+} from "@/domain/probing/tasks/origin/reach"
 import type { CompiledPlate } from "@/domain/compile/compile"
 import type { DesignRuleCheck } from "@/domain/design-rules/check"
 import {
@@ -77,6 +83,8 @@ export type RunContext = {
    * bed cannot overlap. Null when the plate is clear of the others.
    */
   readonly stockConflict: string | null
+  /** What in the plate's Outside corners could break the probe (`plateReach`); none when clear. */
+  readonly probeReach: readonly OperationReach[]
 }
 
 /** One row of the Run checklist: a named condition of Run, as it shows for the context. */
@@ -218,6 +226,89 @@ export const platesClear: RunCheckRow = {
       t("check.platesOverlap", { plate: stockConflict }),
       openPrepare(t)
     )
+  },
+}
+
+/** A piece's name in a message: the plate's own stock is "the stock", in the checklist's language. */
+const pieceName = (name: string, t: JobT) =>
+  name === STOCK ? t("check.probeTheStock") : name
+
+/** Why a probe's run could hit something, in the words of the Run checklist. */
+export function reachProblem(
+  plate: Plate,
+  reach: OperationReach,
+  hazard: ReachHazard,
+  t: JobT
+): string {
+  const operation =
+    // Stryker disable next-line OptionalChaining,StringLiteral -- a reach comes from one of the plate's own operations
+    plate.operations.find(({ id }) => id === reach.operationId)?.name ?? ""
+  const values = {
+    operation,
+    piece: pieceName(reach.piece, t),
+    margin: PLACEMENT_MARGIN,
+  }
+  switch (hazard.kind) {
+    case "start-off":
+      if (hazard.blocking) return t("check.probeStartOffHits", values)
+      return t("check.probeStartOffNear", values)
+    case "lands-on-piece": {
+      const distance = Math.ceil(hazard.distance)
+      if (hazard.blocking)
+        return t("check.probeLandsOnPieceHits", { ...values, distance })
+      return t("check.probeLandsOnPieceNear", { ...values, distance })
+    }
+    case "below-piece":
+      return t("check.probeBelowPiece", {
+        ...values,
+        thickness: formatMillimetres(hazard.thickness),
+      })
+    case "lands-on": {
+      const name = pieceName(hazard.name, t)
+      if (hazard.blocking)
+        return t("check.probeLandsOnHits", { ...values, name })
+      return t("check.probeLandsOnNear", { ...values, name })
+    }
+    case "out-of-travel":
+      return t("check.probeOutOfTravel", values)
+  }
+}
+
+/** The first of the plate's corners' hazards that blocks, or else, with `blocks` false, that warns. */
+function firstHazard(
+  probeReach: readonly OperationReach[],
+  blocks: boolean
+): { reach: OperationReach; hazard: ReachHazard } | null {
+  for (const reach of probeReach) {
+    const hazard = reach.hazards.find((each) => each.blocking === blocks)
+    if (hazard) return { reach, hazard }
+  }
+  return null
+}
+
+/**
+ * The plate's Outside corners keep the probe off the pieces' edges and the other pieces: one the
+ * model already has hit something blocks Run, one only closer than the placement margin warns.
+ */
+export const probeClear: RunCheckRow = {
+  id: "probe-clear",
+  label: "check.probeClear",
+  show: ({ plate, probeReach }, t) => {
+    if (!plate) return pending(t("check.waitsForPlate"))
+    const hits = firstHazard(probeReach, true)
+    if (hits)
+      return fail(
+        reachProblem(plate, hits.reach, hits.hazard, t),
+        openPrepare(t)
+      )
+    const near = firstHazard(probeReach, false)
+    if (!near) return pass()
+    return {
+      status: "pass",
+      warning: true,
+      reason: reachProblem(plate, near.reach, near.hazard, t),
+      fix: openPrepare(t),
+    }
   },
 }
 
@@ -363,6 +454,7 @@ export const RUN_CHECKLIST: readonly RunCheckRow[] = [
   deviceConnected,
   plateCompiles,
   platesClear,
+  probeClear,
   toolsAssigned,
   operationsCurrent,
   designRulesMet,

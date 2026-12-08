@@ -4,6 +4,24 @@ Every notable change to OpenSpindle, newest first. The project follows
 [semantic versioning](https://semver.org/) and
 [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [0.9.0] — 2026-12-07
+
+### Features
+
+- *(panel)* The Pi's 4-inch screen follows the Z1 through the USB relay, jogs, resets and stops it (#86)
+
+## [0.8.0] — 2026-12-06
+
+### Features
+
+- *(job)* Run checks that a probed corner keeps the probe off the piece's edges and the other pieces (#85)
+
+## [0.7.0] — 2026-12-06
+
+### Features
+
+- *(job)* The probed corner sets the plate's stock where it is, with its measured thickness (#75)
+
 ## [0.6.2] — 2026-11-28
 
 ### Fixes

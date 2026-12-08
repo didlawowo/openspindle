@@ -132,6 +132,7 @@ export function fixFor(diagnostic: Diagnostic, t: JobT): RunFix {
     }
   const label = QUICK_FIX_LABELS[fix.kind]
   switch (fix.kind) {
+    case "assign-rack":
     case "assign-tool":
       return { kind: "prepare", label, search: { panel: "tools" } }
     case "edit-operation":

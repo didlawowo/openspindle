@@ -5,6 +5,7 @@ export type Severity = "error" | "warning"
 
 /** A fix the UI can offer next to a diagnostic. */
 export type QuickFix =
+  | { readonly kind: "assign-rack" }
   | { readonly kind: "assign-tool"; readonly toolNumber: number | null }
   | { readonly kind: "read-anchors" }
   /** The height map the connected machine applies, with its work Z. */

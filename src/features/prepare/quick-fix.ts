@@ -20,6 +20,7 @@ import { usePrepareSelection } from "./plate-tree/use-prepare-selection"
  */
 export const QUICK_FIX_LABELS: Record<QuickFix["kind"], string> = {
   "assign-tool": "Assign tool",
+  "assign-rack": "Edit tool rack",
   "read-anchors": "Read anchors",
   "show-height-map": "Show height map",
   "edit-operation": "Edit",
@@ -31,6 +32,7 @@ export function useQuickFixLabels(): Record<QuickFix["kind"], string> {
   const { t } = useTranslation("prepare")
   return {
     "assign-tool": t("quickFix.assignTool"),
+    "assign-rack": t("quickFix.assignRack"),
     "read-anchors": t("quickFix.readAnchors"),
     "show-height-map": t("quickFix.showHeightMap"),
     "edit-operation": t("quickFix.edit"),
@@ -129,6 +131,9 @@ export function useQuickFix() {
   const resolveRule = useResolveRule()
   return (plate: Plate, fix: QuickFix) => {
     switch (fix.kind) {
+      case "assign-rack":
+        selection.showPlateSetup(plate.id, "tools")
+        return
       case "assign-tool":
         openDialog({
           kind: "tools",

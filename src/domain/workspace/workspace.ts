@@ -10,7 +10,9 @@ import type { Stock } from "@/domain/stock/stock"
 import type { MarkedStock } from "@/domain/nc/stock-markers"
 import { kitForPlate } from "../fixtures/catalog"
 import { sameFixtureFamily } from "../fixtures/fixture-catalog"
-import { setupOnProject } from "./project-profile"
+import { profileRack, setupOnProject } from "./project-profile"
+import { assignRackSlot, validateRack } from "../fixtures/tool-rack"
+import type { ToolRack } from "../fixtures/tool-rack"
 import type { ProjectProfile } from "./project-profile"
 import { kindOf, resolveOperation } from "../operations/kinds"
 import {
@@ -98,6 +100,15 @@ export type PlateSetupPatch = Partial<Omit<PlateSetup, "fixtures">>
 
 /** Every change to the workspace is one of these; `applyCommand` is the only writer. */
 export type WorkspaceCommand =
+  | ({
+      readonly type: "rack.configure"
+      readonly rack: ToolRack | null
+    } & PlateTarget)
+  | ({
+      readonly type: "rack.assign"
+      readonly slot: number
+      readonly toolId: string | null
+    } & PlateTarget)
   | {
       readonly type: "plates.add"
       readonly plates: readonly Plate[]
@@ -470,12 +481,57 @@ export function applyCommand(
     : ok({ ...result.value, plates: kept })
 }
 
+/** The same physical rack is shared by the plates set up for its device. */
+function saveRack(
+  state: WorkspaceState,
+  deviceId: string | null,
+  rack: ToolRack | null
+): Result<WorkspaceState> {
+  const profile = state.project.profile
+  return ok({
+    ...state,
+    project: {
+      ...state.project,
+      profile: {
+        ...profile,
+        toolRacks: { ...profile.toolRacks, [deviceId ?? ""]: rack },
+      },
+    },
+    plates: state.plates.map((plate) =>
+      plate.setup.deviceId === deviceId
+        ? { ...plate, setup: { ...plate.setup, toolRack: rack } }
+        : plate
+    ),
+  })
+}
+
 /** What one command makes of the workspace, before plates keep their touched work origin. */
 function commandResult(
   state: WorkspaceState,
   command: WorkspaceCommand
 ): Result<WorkspaceState> {
   switch (command.type) {
+    case "rack.configure": {
+      const plate = findPlate(state, command.plateId)
+      if (!plate || !kitForPlate(plate).toolRack)
+        return fail("This plate has no rack kit.")
+      const rack = validateRack(command.rack)
+      return rack.ok ? saveRack(state, plate.setup.deviceId, rack.value) : rack
+    }
+    case "rack.assign": {
+      const plate = findPlate(state, command.plateId)
+      if (!plate?.setup.toolRack) return fail("Configure the rack first.")
+      const rack = assignRackSlot(
+        plate.setup.toolRack,
+        command.slot,
+        command.toolId,
+        state.tools
+      )
+      if (!rack.ok) return rack
+      return rack.value === plate.setup.toolRack
+        ? ok(state)
+        : saveRack(state, plate.setup.deviceId, rack.value)
+    }
     case "plates.add": {
       // The empty plate is a placeholder: the first plate of the user's own replaces it, and
       // takes the name given to it unless it has its own.
@@ -661,6 +717,7 @@ function commandResult(
       if (command.anchors && command.anchors.deviceId !== command.deviceId)
         return fail("The anchors belong to another device.")
       const profile: ProjectProfile = {
+        ...state.project.profile,
         deviceId: command.deviceId,
         anchors:
           command.anchors ??
@@ -677,6 +734,9 @@ function commandResult(
       for (const plate of state.plates) {
         const { setup } = plate
         const sameDevice = setup.deviceId === command.deviceId
+        const rack = profileRack(profile, command.deviceId)
+        const toolRack =
+          rack === undefined && sameDevice ? setup.toolRack : rack
         const defaults =
           command.useDefaults &&
           plate.example &&
@@ -698,6 +758,7 @@ function commandResult(
         if (
           !defaults &&
           sameDevice &&
+          setup.toolRack === toolRack &&
           (setup.bedSetupId ?? null) === bedSetupId &&
           sameAnchors(setup.anchors, anchors)
         )
@@ -707,6 +768,7 @@ function commandResult(
             deviceId: command.deviceId,
             bedSetupId,
             anchors,
+            toolRack,
           })
           if (!defaults) return ok(assigned)
           const fixtures = defaultFixtures(assigned, command.fixtures)

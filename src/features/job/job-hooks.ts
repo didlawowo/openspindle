@@ -40,6 +40,7 @@ import { createJobSession, jobSessionStore } from "./job-session"
 import type { JobT } from "./job-view"
 import type { ProgramCheck } from "./program-check"
 import { evaluateRunChecklist } from "./run-checklist"
+import { useProbeReach } from "./use-probe-reach"
 import { useStockConflict } from "./use-stock-conflict"
 import type { RunChecklist } from "./run-checklist"
 
@@ -54,6 +55,7 @@ export function useRunChecklist(
   const diagnostics = usePlateDiagnostics(plate)
   const designRules = usePlateDesignRuleCheck(plate)
   const stockConflict = useStockConflict(plate)
+  const probeReach = useProbeReach(plate)
   const device = snapshot.connection.device
   const connectedDeviceId = device ? machineId(device) : null
   const anchors = snapshot.anchors.value
@@ -84,6 +86,7 @@ export function useRunChecklist(
       snapshot,
       check,
       stockConflict,
+      probeReach,
     },
     t
   )

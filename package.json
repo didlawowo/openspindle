@@ -1,7 +1,7 @@
 {
   "name": "openspindle",
   "private": true,
-  "version": "0.6.2",
+  "version": "0.9.0",
   "description": "A desktop app for preparing, checking and running jobs on a Makera Z1 CNC machine.",
   "author": "OpenSpindle contributors",
   "license": "MIT",
@@ -104,6 +104,7 @@
     "react-i18next": "^17.1.13"
   },
   "overrides": {
-    "global-agent": "^4.1.3"
+    "global-agent": "^4.1.3",
+    "tar": "^8.1.3"
   }
 }

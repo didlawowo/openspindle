@@ -1,0 +1,20 @@
+[Unit]
+Description=Makera Z1 relay: USB link served to OpenSpindle and the Pi panel
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=z1pont
+Group=plugdev
+Environment=TZ=Europe/Paris
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/pi-panel/.venv/bin/python /opt/pi-panel/z1_relay.py --port 2222 --screen-port 2224 --name Makera_Z1_013436
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

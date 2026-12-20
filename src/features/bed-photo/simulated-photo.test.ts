@@ -1,11 +1,17 @@
 import { describe, expect, test } from "vitest"
-import { bedMosaic, bedToPhoto, mapPoint } from "@/domain/fixtures/bed-photo"
+import {
+  bedMosaic,
+  bedToPhoto,
+  mapPoint,
+  photoToBed,
+} from "@/domain/fixtures/bed-photo"
 import type {
   BedPhoto,
   PhotoPixels,
   PlanePoint,
 } from "@/domain/fixtures/bed-photo"
 import { bedObjects, stockPlace } from "@/domain/fixtures/bed-objects"
+import { standsUnder } from "@/domain/fixtures/solids"
 import type { Solid } from "@/domain/fixtures/solids"
 import { MakeraZ1 } from "@/domain/fixtures/makera-z1/makera-z1"
 import { simulatedLens, simulatedPhoto } from "./simulated-photo"
@@ -75,6 +81,39 @@ describe("the simulator's bed photos", () => {
     const image = simulatedPhoto(camera, { stock: null, solids: [] }, 103)
     expect(pixel(image, 320, 240)).toEqual([90, 90, 90, 255])
     expect(pixel(image, 639, 479)).toEqual([90, 90, 90, 255])
+  })
+
+  test("reserves the back wall and paints to the last row, not past the frame", () => {
+    const solid: Solid = {
+      name: "large plate",
+      min: [-10000, -10000, 0],
+      max: [10000, 10000, 0],
+    }
+    const image = simulatedPhoto(camera, { stock: null, solids: [solid] }, 103)
+    expect(pixel(image, 320, 18)).toEqual([90, 90, 90, 255])
+    expect(pixel(image, 320, 19)).toEqual([200, 200, 200, 255])
+    expect(pixel(image, 639, 479)).toEqual([200, 200, 200, 255])
+  })
+
+  test("samples the pixel centre at the edges of a projected stock top", () => {
+    const image = simulatedPhoto(camera, { stock, solids: [] }, 103)
+    const matrix = photoToBed(camera, { ...image, spindleY: 103 }, stock.max[2])
+    const centre = mapPoint(
+      bedToPhoto(camera, { ...image, spindleY: 103 }, stock.max[2]),
+      [50, 80]
+    )!
+    // Trace a horizontal and a vertical slice through the projection. Every pixel
+    // must correspond to the centre of its ray, especially at the silhouette.
+    const check = (column: number, row: number) => {
+      const point = mapPoint(matrix, [column + 0.5, row + 0.5])!
+      expect(pixel(image, column, row)).toEqual(
+        standsUnder(stock, point) ? [220, 150, 40, 255] : [90, 90, 90, 255]
+      )
+    }
+    for (let column = 0; column < image.width; column++)
+      check(column, Math.floor(centre[1]))
+    for (let row = 19; row < image.height; row++)
+      check(Math.floor(centre[0]), row)
   })
 
   test("higher fixture tops cover the material, while lower tops stay behind it", () => {

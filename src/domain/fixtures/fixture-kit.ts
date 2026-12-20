@@ -113,6 +113,8 @@ export abstract class FixtureKit {
   /** Where the work area's front-left corner is, in bed coordinates. */
   abstract readonly workAreaOrigin: readonly [number, number]
   abstract readonly bed: MachineBed
+  /** Threaded mounting positions for comparing clamp slots on the bed photo. */
+  readonly clampHoles: readonly Point3[] = []
   /**
    * How it probes with the probes of the tool library: the tool numbers its firmware needs them
    * in, the NC generic methods are made of, its firmware's own cycles and how its NC reads as

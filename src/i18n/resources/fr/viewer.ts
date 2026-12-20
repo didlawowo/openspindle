@@ -14,6 +14,8 @@ export const frViewer: UiResources["viewer"] = {
     unlockView: "Défiger la vue",
     oneBed: "Plaques sur un seul plateau",
     bedPicture: "Photo du plateau",
+    recognition:
+      "Reconnaissance du plateau · bleu pour la matière probable, rose pour les fixations possibles, orange pour les zones incertaines",
     style: "Style visuel",
     smooth: "Ombres lisses",
     edges: "Arêtes ombrées",

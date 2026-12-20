@@ -20,6 +20,8 @@ type BedPictureState = {
   readonly found: FoundOnBed | null
   /** Whether the 3D view draws it: a view setting. */
   readonly shown: boolean
+  readonly recognition: BedPicture | null
+  readonly inspecting: boolean
   /** How many photos are taken of how many, while the machine takes them. */
   readonly shooting: { readonly done: number; readonly total: number } | null
   /** The user asked the photos under way to stop. */
@@ -30,6 +32,8 @@ const bedPictureAtom = createAtom<BedPictureState>({
   picture: null,
   found: null,
   shown: true,
+  recognition: null,
+  inspecting: false,
   shooting: null,
   stopRequested: false,
 })
@@ -37,11 +41,29 @@ const bedPictureAtom = createAtom<BedPictureState>({
 export const useBedPicture = () => useSelector(bedPictureAtom)
 
 /** The picture the 3D view draws on the bed: the last taken, unless hidden. */
-export const shownBedPicture = ({ picture, shown }: BedPictureState) =>
-  shown ? picture : null
+export const shownBedPicture = ({
+  picture,
+  shown,
+  recognition,
+  inspecting,
+}: BedPictureState) => {
+  if (!shown) return null
+  return inspecting ? recognition : picture
+}
 
-export function setBedPicture(picture: BedPicture, found: FoundOnBed) {
-  bedPictureAtom.set((state) => ({ ...state, picture, found, shown: true }))
+export function setBedPicture(
+  picture: BedPicture,
+  found: FoundOnBed,
+  recognition: BedPicture | null = null
+) {
+  bedPictureAtom.set((state) => ({
+    ...state,
+    picture,
+    found,
+    recognition,
+    inspecting: false,
+    shown: true,
+  }))
 }
 
 /** Photos begin, progress or end (null); beginning and ending clear a request to stop. */
@@ -62,4 +84,8 @@ export const stopRequested = () => bedPictureAtom.get().stopRequested
 
 export function toggleBedPicture() {
   bedPictureAtom.set((state) => ({ ...state, shown: !state.shown }))
+}
+
+export function toggleRecognition() {
+  bedPictureAtom.set((state) => ({ ...state, inspecting: !state.inspecting }))
 }

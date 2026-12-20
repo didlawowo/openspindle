@@ -12,6 +12,8 @@ export const enViewer = {
     unlockView: "Unlock the view",
     oneBed: "Plates on one bed",
     bedPicture: "Bed photo",
+    recognition:
+      "Bed recognition · blue for likely stock, pink for possible fixtures, amber for uncertain areas",
     style: "Visual style",
     smooth: "Smooth Shades",
     edges: "Shaded Edges",

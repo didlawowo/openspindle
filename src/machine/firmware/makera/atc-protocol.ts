@@ -101,9 +101,12 @@ export function readSettings(
 /** Upper bound for all firmware phases, with transport and verification margin. */
 export function actionTimeout(
   action: AtcAction,
-  settings: AtcSettings,
-  status: AtcStatus
+  settings: AtcSettings | null,
+  status: AtcStatus | null
 ): number {
+  // Stop and Clear have a fixed wire deadline, even without live settings.
+  if (action === "STOP" || action === "CLEAR") return 2000
+  if (!settings || !status) throw new Error("Waiting for actuator status.")
   const phase = (steps: number, speed: number) =>
     Math.ceil(
       (steps * 1000) / speed + (settings.speed * 1000) / settings.accel
@@ -122,9 +125,8 @@ export function actionTimeout(
       2000 +
       phase(Math.abs(settings.openSteps - status.position), settings.speed)
     )
-  if (action === "CLOSE")
-    return 2000 + phase(Math.abs(status.position), settings.speed)
-  return 2000
+  // Only Close remains after the early returns above.
+  return 2000 + phase(Math.abs(status.position), settings.speed)
 }
 
 export function actionReason(

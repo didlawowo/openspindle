@@ -178,13 +178,10 @@ export class AtcClient {
   execute(action: AtcAction): Promise<void> {
     const reason = this.reason(action)
     if (reason) return Promise.reject(new Error(reason))
-    if (action === "STOP" && this.pending) this.fail("Interrupted by Stop.")
+    // Admission above permits only Stop while a command is pending.
+    if (this.pending) this.fail("Interrupted by Stop.")
     const id = this.id()
-    const { status } = this.current
-    const timeout =
-      status && this.settings
-        ? actionTimeout(action, this.settings, status)
-        : QUERY_TIMEOUT_MS
+    const timeout = actionTimeout(action, this.settings, this.current.status)
     return new Promise((resolve, reject) => {
       this.pending = {
         id,
@@ -242,7 +239,7 @@ export class AtcClient {
     }
     const reply = /^(ACK|DONE|ERR) (\d{1,9}|-) (\S+)(?: (.*))?$/.exec(line)
     if (!reply) return
-    const [, kind, id, verb, details = ""] = reply
+    const [, kind, id, verb, details] = reply
     if (kind === "ERR" && id === "-") {
       this.disconnected(verb)
       return
@@ -250,7 +247,8 @@ export class AtcClient {
     if (this.query?.id === id) {
       if (kind === "ERR") this.disconnected(verb)
       else if (kind === "DONE" && verb === this.query.verb)
-        this.queryDone(this.query, details)
+        // Missing details cannot match either PING or STATUS telemetry; GET ignores them.
+        this.queryDone(this.query, String(details))
       return
     }
     const pending = this.pending
@@ -262,7 +260,8 @@ export class AtcClient {
     }
     if (verb !== pending.action) return
     if (kind === "ACK") pending.acknowledged = true
-    else if (kind === "DONE") {
+    else {
+      // ERR was handled above; only ACK and DONE remain.
       if (
         pending.action !== "STOP" &&
         pending.action !== "CLEAR" &&

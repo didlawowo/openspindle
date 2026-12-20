@@ -1,5 +1,9 @@
 import type { TFunction } from "i18next"
-import { MachineCommandSchema, outsideLimits } from "@/machine/contract"
+import {
+  isFresh,
+  MachineCommandSchema,
+  outsideLimits,
+} from "@/machine/contract"
 import type {
   AvailabilityKey,
   MachineCommand,
@@ -46,4 +50,28 @@ export function commandReason(
   return action && snapshot.limits
     ? outsideLimits(action, snapshot.limits)
     : null
+}
+
+/** Shared display and command rules. Each page supplies its own pending state. */
+export function machineControls(
+  snapshot: MachineSnapshot,
+  pending: boolean,
+  now: number,
+  t: DeviceT
+) {
+  const telemetry = isFresh(snapshot.telemetry, now) ? snapshot.telemetry : null
+  const state = machineState(snapshot, telemetry)
+  const reason = (key: AvailabilityKey, action?: MachineCommand) =>
+    commandReason(snapshot, key, action, t)
+  const allowed = (action: MachineCommand) =>
+    !pending && reason(action.type, action) === null
+
+  return {
+    telemetry,
+    name: snapshot.connection.device?.name ?? t("panel.notConnected"),
+    stateText: machineStateText(state, t),
+    variant: state === "Alarm" ? "destructive" : "secondary",
+    reason,
+    allowed,
+  } as const
 }

@@ -1,5 +1,6 @@
 import type { MachineSnapshot, Telemetry } from "@/machine/contract"
-import type { JobViewKind } from "@/features/job/job-view"
+import { toolText } from "@/features/device/device-format"
+import type { JobView, JobViewKind } from "@/features/job/job-view"
 import type { JobEta } from "@/features/job/use-job-timeline"
 
 /** The jog steps the Panel offers, in millimetres: fewer than the Device page's, for a finger. */
@@ -42,4 +43,26 @@ export function panelAxes(telemetry: Telemetry | null): PanelAxis[] {
   ]
   if (work?.a != null) axes.push({ axis: "A", value: work.a })
   return axes
+}
+
+/** Only show progress when the snapshot and the job view both have a job. */
+export function panelLayout(
+  snapshot: MachineSnapshot,
+  telemetry: Telemetry | null,
+  view: JobView,
+  eta: JobEta | null
+) {
+  const control = panelJobControl(view.kind)
+  const { job } = snapshot
+  const requested = telemetry?.requestedTool
+  return {
+    axes: panelAxes(telemetry),
+    tool: toolText(telemetry?.tool),
+    requestedTool: requested == null ? null : toolText(requested),
+    progress: job && view.kind !== "idle" ? { job, view } : null,
+    timeLeft: panelTimeLeft(eta),
+    showPause: control === "pause",
+    showResume: control === "resume",
+    showStop: panelShowsStop(snapshot),
+  }
 }

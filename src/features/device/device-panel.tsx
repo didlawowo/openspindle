@@ -15,8 +15,7 @@ import { Button } from "@/components/ui/button"
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert"
 import { FieldDescription } from "@/components/ui/field"
 import { Badge } from "@/components/ui/badge"
-import { isFresh } from "@/machine/contract"
-import type { AvailabilityKey, MachineCommand } from "@/machine/contract"
+import type { MachineCommand } from "@/machine/contract"
 import {
   useMachineCommand,
   useMachineSnapshot,
@@ -33,11 +32,7 @@ import { DeviceSpindleCard } from "./device-spindle-card"
 import { DeviceStatusCard } from "./device-status-card"
 import { DeviceToolCard } from "./device-tool-card"
 import { MachineDiagnosis } from "./machine-diagnosis"
-import {
-  commandReason,
-  machineState,
-  machineStateText,
-} from "./machine-controls"
+import { machineControls } from "./machine-controls"
 import { ResetMachineDialog } from "./reset-machine-dialog"
 
 export function DevicePanel({
@@ -55,9 +50,6 @@ export function DevicePanel({
   const [confirmReset, setConfirmReset] = useState(false)
   const { activity, features, limits } = snapshot
   const device = snapshot.connection.device
-  const telemetry = isFresh(snapshot.telemetry, Date.now())
-    ? snapshot.telemetry
-    : null
   const [notice, setNotice] = useState("")
   const pending = command.isPending || stop.isPending || reset.isPending
 
@@ -70,10 +62,8 @@ export function DevicePanel({
     return () => clearTimeout(timer)
   }, [notice])
 
-  const reason = (key: AvailabilityKey, action?: MachineCommand) =>
-    commandReason(snapshot, key, action, t)
-  const allowed = (action: MachineCommand) =>
-    !pending && reason(action.type, action) === null
+  const { telemetry, name, stateText, variant, reason, allowed } =
+    machineControls(snapshot, pending, Date.now(), t)
   const execute = (action: MachineCommand) => {
     if (!allowed(action)) return
     setNotice("")
@@ -98,8 +88,6 @@ export function DevicePanel({
     run().catch(() => {})
   }
 
-  const state = machineState(snapshot, telemetry)
-  const stateText = (shown: string) => machineStateText(shown, t)
   let actionStatus = notice
   if (activity) actionStatus = `${activity.label}…`
   const failure = stop.error ?? reset.error ?? command.error
@@ -109,12 +97,10 @@ export function DevicePanel({
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex min-w-0 flex-col gap-1">
-            <h2>{device?.name ?? t("panel.notConnected")}</h2>
+            <h2>{name}</h2>
             {device && <FieldDescription>{device.host}</FieldDescription>}
           </div>
-          <Badge variant={state === "Alarm" ? "destructive" : "secondary"}>
-            {stateText(state)}
-          </Badge>
+          <Badge variant={variant}>{stateText}</Badge>
         </div>
         <div className="flex items-center gap-2">
           <Button

@@ -82,6 +82,16 @@ it("accepts a line of exactly 96 bytes and sends completion without another comm
       "ACK 2 HOME",
       "DONE 2 HOME pos=0",
     ])
+    connection.socket.write("5 OPEN\n")
+    expect(await connection.read(2)).toEqual([
+      "ACK 5 OPEN",
+      "DONE 5 OPEN pos=800",
+    ])
+    connection.socket.write("BRIDGE RESET".padEnd(97) + "\n3 STATUS\n")
+    expect(await connection.read(2)).toEqual([
+      "ERR - LINE_TOO_LONG",
+      "DONE 3 STATUS state=OPEN pos=800 target=800 home=0 open_sensor=0 motor=on fault=none",
+    ])
     connection.socket.write("   BRIDGE RESET   \n4 P\rING\n")
     expect(await connection.read(2)).toEqual([
       "HELLO atc-z1 fw=sim reset=external state=UNHOMED",
@@ -89,7 +99,7 @@ it("accepts a line of exactly 96 bytes and sends completion without another comm
     ])
     connection.socket.write("3 STATUS\n")
     expect(await connection.read(1)).toEqual([
-      "DONE 3 STATUS state=UNHOMED pos=0 target=0 home=1 open_sensor=0 motor=off fault=none",
+      "DONE 3 STATUS state=UNHOMED pos=0 target=0 home=0 open_sensor=0 motor=off fault=none",
     ])
   } finally {
     connection.socket.destroy()

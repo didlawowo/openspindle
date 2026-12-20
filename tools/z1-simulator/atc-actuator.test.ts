@@ -610,3 +610,30 @@ it("allows closing despite newly invalid homing bounds", () => {
     "ERR 5 BAD_CONFIG home_max_steps>2*open_steps",
   ])
 })
+
+it("tracks physical backoff even after the injected stuck switch is released", () => {
+  const b = new FakeAtcActuator("home-stuck")
+  expect(b.receive("1 HOME", 0)).toEqual(["ACK 1 HOME"])
+  expect(b.tick(250)).toEqual([
+    "ERR 1 SWITCH_STUCK pos=100",
+    "EVT FAULT SWITCH_STUCK",
+  ])
+  b.setFault("none")
+  expect(b.receive("2 STATUS", 250)).toEqual([
+    "DONE 2 STATUS state=FAULT pos=100 target=100 home=0 open_sensor=0 motor=off fault=SWITCH_STUCK",
+  ])
+})
+
+it("closes with the open confirmation sensor active", () => {
+  const b = new FakeAtcActuator()
+  b.receive("SET open_sensor_enabled 1", 0)
+  b.receive("1 HOME", 0)
+  expect(b.tick(197)).toEqual(["DONE 1 HOME pos=0"])
+  b.receive("2 OPEN", 1000)
+  expect(b.tick(1900)).toEqual(["DONE 2 OPEN pos=800"])
+  expect(b.receive("3 STATUS", 1900)).toEqual([
+    "DONE 3 STATUS state=OPEN pos=800 target=800 home=0 open_sensor=1 motor=on fault=none",
+  ])
+  expect(b.receive("4 CLOSE", 2000)).toEqual(["ACK 4 CLOSE"])
+  expect(b.tick(2900)).toEqual(["DONE 4 CLOSE pos=0"])
+})

@@ -16,7 +16,10 @@ export function serveAtc(
   let boot = true
   const waiting = new Map<Socket, ReturnType<typeof setTimeout>>()
   const send = (lines: string[]) => {
-    for (const line of lines) client?.write(line + "\n")
+    // Only an accepted client can start a move or send a command. Its close
+    // handler stops the move before clearing client, so an idle tick with no
+    // client cannot produce lines.
+    for (const line of lines) (client as Socket).write(line + "\n")
   }
   const accept = (socket: Socket) => {
     client = socket

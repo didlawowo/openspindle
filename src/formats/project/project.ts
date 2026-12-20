@@ -189,29 +189,26 @@ function readPayload(
   // rectangular stocks need no migration other than the version number.
   let current = payload
   let savedNames: ReadonlyMap<string, string> = new Map()
-  if (schemaVersion < 11) {
+  const needsPlateUpgrade = schemaVersion < 11
+  if (needsPlateUpgrade) {
     const upgraded = withUpgradedPlates(
       currentPayload(payload as Record<string, unknown>),
       firstUpgrade(schemaVersion)
     )
     current = upgraded.payload
     savedNames = upgraded.savedNames
-  } else if (schemaVersion === 11) {
+  } else {
     current = {
       ...(payload as Record<string, unknown>),
       schemaVersion: PROJECT_SCHEMA_VERSION,
     }
   }
-  const schema =
-    schemaVersion < 11
-      ? z.preprocess((value) => {
-          const { plugins: _plugins, ...data } = value as Record<
-            string,
-            unknown
-          >
-          return upgradeWorkspaceSources(data)
-        }, ProjectDocumentSchema)
-      : ProjectDocumentSchema
+  const schema = needsPlateUpgrade
+    ? z.preprocess((value) => {
+        const { plugins: _plugins, ...data } = value as Record<string, unknown>
+        return upgradeWorkspaceSources(data)
+      }, ProjectDocumentSchema)
+    : ProjectDocumentSchema
   const read = readOptimistically(schema, current)
   if (!read.success)
     throw new Error(
@@ -223,7 +220,7 @@ function readPayload(
       leftOut: read.leftOut
         .filter((path) => {
           if (
-            schemaVersion >= 11 ||
+            !needsPlateUpgrade ||
             path[0] !== "plates" ||
             typeof path[1] !== "number"
           )

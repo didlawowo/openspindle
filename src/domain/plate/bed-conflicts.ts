@@ -59,7 +59,6 @@ export function plateStockShape(plate: BedPlate): StockBox | null {
  */
 export function stocksTouch(a: StockBox, b: StockBox): boolean {
   if (!boxesTouch(a, b)) return false
-  if (!a.parts && !b.parts) return true
   return (a.parts ?? [a]).some((left) =>
     (b.parts ?? [b]).some((right) => boxesTouch(left, right))
   )

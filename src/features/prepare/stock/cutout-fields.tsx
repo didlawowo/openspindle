@@ -110,11 +110,11 @@ export function CutoutFields({
   const { t } = useTranslation("prepare")
   const cuts = stock.cutouts ?? []
   const [adding, setAdding] = useState(false)
+  const cannotAdd = disabled || cuts.length >= STOCK_CUTOUT_LIMIT
   const save = (cutouts: StockCutout[]) => {
     const next = { ...stock, cutouts: cutouts.length ? cutouts : undefined }
     const result = StockSchema.safeParse(next)
-    if (!result.success)
-      return result.error.issues[0]?.message ?? t("stock.invalidCutout")
+    if (!result.success) return result.error.issues[0].message
     onChange(result.data)
     return null
   }
@@ -135,7 +135,7 @@ export function CutoutFields({
       {adding ? (
         <CutoutForm
           cut={{ x: 0, y: 0, width: stock.width / 2, depth: stock.depth / 2 }}
-          disabled={disabled || cuts.length >= STOCK_CUTOUT_LIMIT}
+          disabled={cannotAdd}
           onSave={(value) => {
             const error = save([...cuts, value])
             if (!error) setAdding(false)
@@ -146,7 +146,7 @@ export function CutoutFields({
         <Button
           type="button"
           variant="outline"
-          disabled={disabled || cuts.length >= STOCK_CUTOUT_LIMIT}
+          disabled={cannotAdd}
           onClick={() => setAdding(true)}
         >
           {t("stock.addCutout")}

@@ -73,3 +73,75 @@ test("format 11 rectangular stock reopens without adding a field", () => {
     "cutouts"
   )
 })
+
+test.each([10, 11, 12])(
+  "format %i reports only fields lost while reading a source",
+  (schemaVersion) => {
+    const document = documentWith(stock)
+    const plate = document.plates[0]
+    const source =
+      schemaVersion === 10
+        ? {
+            kind: "plugin",
+            pluginId: "unknown",
+            phase: "machining",
+            recipe: 42,
+          }
+        : {
+            kind: "unsupported",
+            phase: "machining",
+            data: { recipe: 42 },
+            extra: true,
+          }
+    const operation = {
+      id: "op",
+      name: "Engrave",
+      revision: 0,
+      stopBefore: false,
+      tools: [],
+      source,
+    }
+    const text = encodeStepNc(
+      {
+        name: document.name,
+        workplans: [
+          {
+            id: plate.id,
+            name: plate.name,
+            instructions: [
+              { kind: "pending", id: plate.id + "/op", name: operation.name },
+            ],
+          },
+        ],
+      },
+      {
+        ...document,
+        schemaVersion,
+        designRules: [],
+        plates: [{ ...plate, operations: [operation] }],
+      }
+    )
+    const result = decodeProject(text)
+    if (!result.ok) throw new Error(result.error)
+    expect(result.value.document.schemaVersion).toBe(12)
+    const restored = result.value.document.plates[0].operations[0].source
+    if (schemaVersion === 10) {
+      expect(restored).toEqual({
+        kind: "unsupported",
+        phase: "machining",
+        data: source,
+      })
+      expect(result.value.leftOut).toEqual([])
+    } else {
+      expect(restored).toEqual({
+        kind: "unsupported",
+        phase: "machining",
+        data: { recipe: 42 },
+      })
+      expect(result.value.leftOut).toEqual([
+        expect.stringMatching(/operations.*source.*extra/),
+        "designRules",
+      ])
+    }
+  }
+)

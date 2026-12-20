@@ -62,7 +62,6 @@ export function besideStock(
   ys.add(y)
   ys.add(y + depth - stock.depth)
   for (const px of xs) {
-    if (px < x || px + stock.width > x + width) continue
     for (const py of ys) {
       const candidate: Point3 = [px, py, z]
       if (free(candidate)) return candidate
@@ -84,9 +83,7 @@ export function plateWithStockBeside(
   const { stock } = plate.setup
   const own = plateStockShape(plate)
   if (!stock || !own) return createPlate({ ...plate.setup })
-  const others = plates
-    .map(plateStockShape)
-    .filter((box) => box !== null)
+  const others = plates.map(plateStockShape).filter((box) => box !== null)
   const anchor = besideStock(own, stock, kitForSetup(plate.setup), others)
   if (!anchor) return null
   return createPlate({

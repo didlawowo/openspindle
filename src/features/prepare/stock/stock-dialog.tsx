@@ -161,7 +161,9 @@ export function StockDialog({
           }
         : {
             type: "library.stocks",
-            stocks: stocks.map((stock) => (stock.id === next.id ? next : stock)),
+            stocks: stocks.map((stock) =>
+              stock.id === next.id ? next : stock
+            ),
           }
     const result = workspace.dispatch(command)
     if (!result.ok) toast.error(result.error)

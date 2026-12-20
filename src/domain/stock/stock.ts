@@ -39,8 +39,8 @@ export const StockSchema = z
     cutouts: z.array(StockCutoutSchema).max(STOCK_CUTOUT_LIMIT).optional(),
   })
   .superRefine((stock, context) => {
-    const cuts = stock.cutouts ?? []
-    if (!cuts.length || cuts.length > STOCK_CUTOUT_LIMIT) return
+    const cuts = stock.cutouts
+    if (!cuts) return
     for (const [index, cut] of cuts.entries()) {
       if (cut.x + cut.width > stock.width || cut.y + cut.depth > stock.depth) {
         context.addIssue({

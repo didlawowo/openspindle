@@ -13,8 +13,7 @@ export function stockGeometry(
   stock: Pick<Stock, "width" | "depth" | "height" | "cutouts">
 ): THREE.BufferGeometry {
   const { width, depth, height } = stock
-  if (!stock.cutouts?.length)
-    return new THREE.BoxGeometry(width, depth, height)
+  if (!stock.cutouts?.length) return new THREE.BoxGeometry(width, depth, height)
 
   const cells = stockFootprint(stock)
   const body: number[] = []
@@ -31,6 +30,8 @@ export function stockGeometry(
     c: Vertex,
     d: Vertex
   ) => positions.push(...a, ...b, ...c, ...a, ...c, ...d)
+  // The footprint uses one grid: equal column starts imply equal widths,
+  // and equal row starts imply equal depths.
   for (const cell of cells) {
     const { x, y } = cell
     const right = x + cell.width
@@ -45,39 +46,13 @@ export function stockGeometry(
     const D = vertex(x, back, height)
     quad(top, A, B, C, D)
     quad(body, a, d, c, b)
-    if (
-      !cells.some(
-        (other) =>
-          other.x === x &&
-          other.width === cell.width &&
-          other.y + other.depth === y
-      )
-    )
+    if (!cells.some((other) => other.x === x && other.y + other.depth === y))
       quad(body, a, b, B, A)
-    if (
-      !cells.some(
-        (other) =>
-          other.y === y &&
-          other.depth === cell.depth &&
-          other.x === right
-      )
-    )
+    if (!cells.some((other) => other.y === y && other.x === right))
       quad(body, b, c, C, B)
-    if (
-      !cells.some(
-        (other) =>
-          other.x === x && other.width === cell.width && other.y === back
-      )
-    )
+    if (!cells.some((other) => other.x === x && other.y === back))
       quad(body, c, d, D, C)
-    if (
-      !cells.some(
-        (other) =>
-          other.y === y &&
-          other.depth === cell.depth &&
-          other.x + other.width === x
-      )
-    )
+    if (!cells.some((other) => other.y === y && other.x + other.width === x))
       quad(body, d, a, A, D)
   }
   const geometry = new THREE.BufferGeometry()

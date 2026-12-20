@@ -37,3 +37,41 @@ test("rays hit the L, not its missing corner, including from the side", () => {
   geometry.dispose()
   material.dispose()
 })
+
+test("an internal hole has four walls, with no faces between adjacent cells", () => {
+  const geometry = stockGeometry({
+    ...dimensions,
+    cutouts: [{ x: 25, y: 15, width: 40, depth: 30 }],
+  })
+  // Eight bottom quads, twelve outer and four inner walls, then eight top quads.
+  expect(geometry.groups).toEqual([
+    { start: 0, count: 24 * 6, materialIndex: 0 },
+    { start: 24 * 6, count: 8 * 6, materialIndex: 4 },
+  ])
+  const position = geometry.getAttribute("position")
+  const normal = geometry.getAttribute("normal")
+  const walls: number[][] = []
+  for (let i = 0; i < position.count; i += 6) {
+    if (normal.getZ(i) !== 0) {
+      expect(normal.getZ(i)).toBe(i < 24 * 6 ? -1 : 1)
+      expect(position.getZ(i)).toBe(normal.getZ(i) * 2.5)
+      continue
+    }
+    const nx = normal.getX(i)
+    const ny = normal.getY(i)
+    walls.push([nx, ny, nx ? position.getX(i) : position.getY(i)])
+  }
+  expect(walls.sort()).toEqual(
+    [
+      ...Array(3).fill([-1, 0, -75]),
+      ...Array(3).fill([1, 0, 75]),
+      ...Array(3).fill([0, -1, -50]),
+      ...Array(3).fill([0, 1, 50]),
+      [1, 0, -50],
+      [-1, 0, -10],
+      [0, 1, -35],
+      [0, -1, -5],
+    ].sort()
+  )
+  geometry.dispose()
+})

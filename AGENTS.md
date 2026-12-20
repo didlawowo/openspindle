@@ -60,3 +60,4 @@ Declared deviations from the dc-tech.work repository standard, for its architect
 - `racine-fichiers` : `components.json` — the shadcn CLI reads it from the repository root.
 - `racine-fichiers` : `electron-builder.yml` — electron-builder's configuration, read from the repository root.
 - `racine-fichiers` : `electron.vite.config.ts` — electron-vite requires its configuration file at the repository root.
+- `racine-fichiers` : `.llm-draft.json` — the shared LLM harness reads the checks it runs before publishing from the repository root.

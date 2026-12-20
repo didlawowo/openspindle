@@ -968,11 +968,13 @@ export function recognitionPicture(
     }
   }
   const levels = new Uint8Array(columns * rows)
+  const tones = new Int16Array(levels.length)
   for (let cell = 0; cell < levels.length; cell++) {
     const start = cell * 4
     const r = pixels[start]
     const g = pixels[start + 1]
     const b = pixels[start + 2]
+    tones[cell] = r - b
     if (pixels[start + 3] && !pixelLook(r, g, b).burnt)
       levels[cell] = Math.round((r + g + b) / 3)
   }
@@ -986,25 +988,49 @@ export function recognitionPicture(
   const footprints = clampFootprints(picture, clamps, cellSize)
   const supported = new Uint8Array(levels.length)
   const claims = new Uint8Array(levels.length)
+  // Estimate the bed cast anew for each capture. Exclude every detected
+  // footprint, including bright screws and clamps merged into the stock.
+  const excluded = footprints.slice()
+  for (const { kind, cells } of objects)
+    for (const cell of cells) {
+      if (kind === "stock") claims[cell]++
+      else excluded[cell] = 1
+    }
+  const background: number[] = []
+  for (let cell = 0; cell < levels.length; cell++) {
+    if (
+      !claims[cell] &&
+      !excluded[cell] &&
+      levels[cell] &&
+      Math.abs(tones[cell]) <= levels[cell] * FAINT
+    )
+      background.push(tones[cell])
+  }
+  const bedTone =
+    background.length * cellSize * cellSize >= LEVEL_AREA
+      ? median(background)
+      : null
   for (const { kind, cells } of objects) {
     if (kind !== "stock") continue
-    // Compare each piece to itself so a dark piece beside a bright one is retained.
-    const samples = Uint8Array.from(cells, (cell) => levels[cell]).filter(
-      Boolean
+    const samples = cells.filter(
+      (cell) => claims[cell] === 1 && !excluded[cell] && levels[cell] > 0
     )
-    const typical = samples.length ? median(samples) : 0
-    for (const cell of cells) {
-      claims[cell]++
-      if (levels[cell] && levels[cell] >= typical * relativeBrightness)
+    if (!samples.length) continue
+    const typical = median(Uint8Array.from(samples, (cell) => levels[cell]))
+    const tone = median(Array.from(samples, (cell) => tones[cell]))
+    // Red minus blue separates cool metal from the warm bed on this camera.
+    // Only trust a separation above colour noise. This is not a material ID.
+    const separation = bedTone === null ? 0 : tone - bedTone
+    for (const cell of samples) {
+      if (Math.abs(separation) < 5) {
+        if (levels[cell] >= typical * relativeBrightness) supported[cell] = 1
+        continue
+      }
+      const agreement = (tones[cell] - tone) / separation
+      if (agreement >= -0.5 && agreement <= 1 && levels[cell] >= typical * 0.78)
         supported[cell] = 1
     }
   }
-  // Reject narrow slivers and keep a visible band along uncertain boundaries.
-  for (const { kind, cells } of objects) {
-    if (kind === "fixture") for (const cell of cells) supported[cell] = 0
-  }
-  for (let cell = 0; cell < claims.length; cell++)
-    if (footprints[cell] || claims[cell] > 1) supported[cell] = 0
   const interior = eroded(
     opened(supported, grid, patchRadius),
     grid,

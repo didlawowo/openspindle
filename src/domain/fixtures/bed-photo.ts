@@ -244,6 +244,16 @@ export function mosaicPixels(
   return out
 }
 
+/** For the colour overlay only. Clamp locations and the ordinary photo use
+ * the original weights because highlights move on raised edges between views. */
+export function recognitionPixels(
+  mosaic: BedMosaic,
+  pictures: readonly PhotoPixels[]
+) {
+  if (!mosaic.projection) return mosaicPixels(mosaic, pictures)
+  return blendPixels(mosaic, mosaic.projection, pictures, null, true)
+}
+
 /** A clipped channel cannot reliably tell the colour (as in bedObjects). */
 const BURNT = 250
 
@@ -257,7 +267,8 @@ function blendCell(
   pictures: readonly PhotoPixels[],
   point: PlanePoint,
   out: Uint8ClampedArray,
-  at: number
+  at: number,
+  reduceGlare: boolean
 ) {
   const clear: ColourSum = [0, 0, 0, 0]
   const burnt: ColourSum = [0, 0, 0, 0]
@@ -271,9 +282,16 @@ function blendCell(
     const row = within(pixel[1], picture.height)
     const from = (row * picture.width + column) * 4
     const [red, green, blue] = picture.data.subarray(from, from + 3)
-    const sum = Math.max(red, green, blue) > BURNT ? burnt : clear
+    const peak = Math.max(red, green, blue)
+    const sum = peak > BURNT ? burnt : clear
     // A sample exactly on the edge is still usable if no other photo sees the point.
-    const weight = Math.max(1 - edge, Number.EPSILON)
+    // Fade near-clipped highlights over the last 50 levels. Keep a small weight
+    // when every view is bright, and always prefer an unclipped sample.
+    const gain =
+      reduceGlare && peak <= BURNT
+        ? Math.max(0.03, Math.min(1, (BURNT - peak) / 50))
+        : 1
+    const weight = Math.max(1 - edge, Number.EPSILON) * gain
     sum[0] += red * weight
     sum[1] += green * weight
     sum[2] += blue * weight
@@ -296,7 +314,8 @@ function blendPixels(
   mosaic: BedMosaic,
   { camera, photos, area, cell, z }: NonNullable<BedMosaic["projection"]>,
   pictures: readonly PhotoPixels[],
-  surface: BedSurface | null
+  surface: BedSurface | null,
+  reduceGlare = false
 ) {
   const bed = photos.map((photo) => bedToPhoto(camera, photo, z))
   const top = surface
@@ -309,7 +328,7 @@ function blendPixels(
       area.max[1] - (Math.floor(index / mosaic.columns) + 0.5) * cell,
     ]
     const matrices = surface && onSurface(point, surface.area) ? top : bed
-    blendCell(matrices, photos, pictures, point, out, index * 4)
+    blendCell(matrices, photos, pictures, point, out, index * 4, reduceGlare)
   }
   return out
 }

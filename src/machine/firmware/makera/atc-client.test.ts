@@ -138,7 +138,9 @@ function harness() {
     timers,
     // A real host callback can run late; preserve its scheduled instant for normal advance.
     fireNextAt: (time: number) => {
-      const first = [...timers.entries()].sort((a, b) => a[1].at - b[1].at)[0]
+      const first = [...timers.entries()]
+        .sort((a, b) => a[1].at - b[1].at)
+        .at(0)
       if (!first) throw new Error("No scheduled callback")
       now = time
       timers.delete(first[0])

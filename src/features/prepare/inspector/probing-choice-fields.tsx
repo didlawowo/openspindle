@@ -200,9 +200,17 @@ export function ProbingChoiceFields({
         source: nextSource,
         expectedRevision: operation.revision,
       },
-      // A name that is still the strategy's follows it.
-      ...(operation.name === strategy.label
-        ? [{ type: "operation.rename" as const, ...target, name: next.label }]
+      // A name that is still the strategy's — in the interface's language or in the domain's
+      // English — follows it, renamed to the next strategy's in the interface's language.
+      ...(operation.name === strategy.label ||
+      operation.name === strategyLabelFor(pt, strategy)
+        ? [
+            {
+              type: "operation.rename" as const,
+              ...target,
+              name: strategyLabelFor(pt, next),
+            },
+          ]
         : []),
     ])
   }

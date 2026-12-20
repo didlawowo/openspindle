@@ -1,0 +1,7 @@
+{
+  "publish_checks": [
+    ["npm", "run", "typecheck"],
+    ["npm", "run", "lint"],
+    ["npm", "run", "check"]
+  ]
+}

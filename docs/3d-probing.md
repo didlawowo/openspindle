@@ -53,7 +53,7 @@ An Outside corner, front-left, from the probe position, with the Makera 3D Probe
 ; The firmware's corner routine (M480.4) touches the top, then the left and front sides,
 ; and sets work X0 Y0 at the corner and Z0 on the top.
 ; REQUIRE: homed machine, installed 3D probe with its cable in, tested probe signal.
-; Position the probe about X5 Y5 in from the corner, over its top, before Run;
+; Position the probe about X10 Y10 in from the corner, over its top, before Run;
 ; a probe change returns above it at the firmware's clearance height.
 ; A search that touches nothing alarms the machine.
 ; Replaces work X, Y and Z of the active coordinate system; the firmware saves G54.
@@ -62,7 +62,7 @@ G21 G90
 M6 T9999
 ; Wait for the moves before it: the routine starts from where they end.
 M400
-M480.4 D2 X10 Y10 Z2
+M480.4 D2 X20 Y20 Z2
 M2
 ```
 

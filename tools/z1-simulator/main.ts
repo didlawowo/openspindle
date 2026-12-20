@@ -6,6 +6,9 @@
  */
 import { createWriteStream } from "node:fs"
 import { parseArgs } from "node:util"
+import { ATC_FAULTS } from "./atc-actuator.ts"
+import type { AtcFault } from "./atc-actuator.ts"
+import { serveAtc } from "./atc-server.ts"
 import { startCamera } from "./camera.ts"
 import { DEFAULT_SIMULATOR_OPTIONS, serveSimulator } from "./server.ts"
 
@@ -16,6 +19,9 @@ const { values } = parseArgs({
     "camera-port": { type: "string", default: "82" },
     pro: { type: "boolean", default: false },
     atc: { type: "boolean", default: false },
+    "atc-actuator": { type: "boolean", default: false },
+    "atc-port": { type: "string", default: "2230" },
+    "atc-fault": { type: "string", default: "none" },
     "bed-clean": { type: "boolean", default: false },
     unhomed: { type: "boolean", default: false },
     tool: { type: "string", default: "1" },
@@ -45,6 +51,11 @@ if (values.help) {
   --camera-port <n>        camera WebSocket port (default 82)
   --pro                    report a Z1 Pro
   --atc                    automatic tool changer (M490.2 loosens the tool)
+  --atc-actuator           serve a fake external ATC actuator on loopback TCP
+  --atc-port <n>           actuator TCP port (default 2230)
+  --atc-fault <name>       none, home-missing, home-stuck, lost-steps,
+                           open-not-confirmed, reboot-mid-move (once),
+                           overtravel, move-timeout, save-failed
   --bed-clean              bed cleaning after each job
   --unhomed                start with unhomed axes (play reports it and halts)
   --tool <n>               active tool at start (default 1; 0 is the probe, --tool=-1 none)
@@ -65,6 +76,17 @@ if (values.help) {
   --truth <file>           write what the machine truly does at each status query (JSON lines)
 Keyboard: s = stall/unstall status, h = halt, e = press/release the E-stop, q = quit`)
   process.exit(0)
+}
+
+const atcFault = values["atc-fault"] as AtcFault
+if (!ATC_FAULTS.includes(atcFault)) {
+  console.error("Unknown --atc-fault; see --help")
+  process.exit(1)
+}
+const atcPort = Number(values["atc-port"])
+if (!Number.isInteger(atcPort) || atcPort < 1 || atcPort > 65535) {
+  console.error("--atc-port must be an integer from 1 to 65535")
+  process.exit(1)
 }
 
 const anchors = values.anchors.split(",").map(Number)
@@ -127,15 +149,28 @@ const simulator = await serveSimulator({
 })
 const device = simulator.device
 
+const actuator = values["atc-actuator"]
+  ? await serveAtc(atcPort, atcFault).catch((error: unknown) => {
+      simulator.close()
+      console.error(
+        `The ATC simulator could not listen on 127.0.0.1:${atcPort}: ${String(error)}`
+      )
+      process.exit(1)
+    })
+  : null
+if (actuator) log(`ATC actuator simulator on 127.0.0.1:${actuator.port}`)
+
 const camera = startCamera(Number(values["camera-port"]), log)
 
 const shutdown = () => {
+  actuator?.close()
   simulator.close()
   camera.close()
   if (truth) truth.end(() => process.exit(0))
   else process.exit(0)
 }
 process.on("SIGINT", shutdown)
+process.on("SIGTERM", shutdown)
 
 if (process.stdin.isTTY) {
   process.stdin.setRawMode(true)

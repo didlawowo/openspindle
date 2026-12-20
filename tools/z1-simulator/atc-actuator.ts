@@ -155,10 +155,10 @@ export class FakeAtcActuator {
 
   private interrupt(): Move | null {
     const move = this.move
-    if (move) {
-      this.move = null
-      this.target = this.pos
-    }
+    // When idle, both assignments are already true: completion, failure and
+    // reset leave the target equal to the position and no pending move.
+    this.move = null
+    this.target = this.pos
     this.forget()
     return move
   }

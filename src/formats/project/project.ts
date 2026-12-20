@@ -185,23 +185,30 @@ function readPayload(
     )
   // Rule settings move to different paths, and probing operations take their current shape:
   // read the converted fields optimistically there.
-  const { payload: current, savedNames } =
-    schemaVersion < PROJECT_SCHEMA_VERSION
-      ? withUpgradedPlates(
-          currentPayload(payload as Record<string, unknown>),
-          firstUpgrade(schemaVersion)
-        )
-      : { payload, savedNames: new Map<string, string>() }
-  const schema =
-    schemaVersion < PROJECT_SCHEMA_VERSION
-      ? z.preprocess((value) => {
-          const { plugins: _plugins, ...data } = value as Record<
-            string,
-            unknown
-          >
-          return upgradeWorkspaceSources(data)
-        }, ProjectDocumentSchema)
-      : ProjectDocumentSchema
+  // Format 11 already has the current plate and operation layout. Its
+  // rectangular stocks need no migration other than the version number.
+  let current = payload
+  let savedNames: ReadonlyMap<string, string> = new Map()
+  const needsPlateUpgrade = schemaVersion < 11
+  if (needsPlateUpgrade) {
+    const upgraded = withUpgradedPlates(
+      currentPayload(payload as Record<string, unknown>),
+      firstUpgrade(schemaVersion)
+    )
+    current = upgraded.payload
+    savedNames = upgraded.savedNames
+  } else {
+    current = {
+      ...(payload as Record<string, unknown>),
+      schemaVersion: PROJECT_SCHEMA_VERSION,
+    }
+  }
+  const schema = needsPlateUpgrade
+    ? z.preprocess((value) => {
+        const { plugins: _plugins, ...data } = value as Record<string, unknown>
+        return upgradeWorkspaceSources(data)
+      }, ProjectDocumentSchema)
+    : ProjectDocumentSchema
   const read = readOptimistically(schema, current)
   if (!read.success)
     throw new Error(
@@ -213,7 +220,7 @@ function readPayload(
       leftOut: read.leftOut
         .filter((path) => {
           if (
-            schemaVersion === PROJECT_SCHEMA_VERSION ||
+            !needsPlateUpgrade ||
             path[0] !== "plates" ||
             typeof path[1] !== "number"
           )

@@ -1,6 +1,11 @@
-import { describe, expect, test } from "vitest"
+import { describe, expect, test, vi } from "vitest"
 import type { Stock } from "@/domain/stock/stock"
-import { stockBox, stocksTouch, touchingStocks } from "./bed-conflicts"
+import {
+  stockBox,
+  stockShape,
+  stocksTouch,
+  touchingStocks,
+} from "./bed-conflicts"
 import type { BedPlate } from "./bed-conflicts"
 
 /** A plate whose stock sits with its minimum corner at `at`, 100 × 100 × 10. */
@@ -97,4 +102,77 @@ describe("touchingStocks", () => {
     ]
     expect(touchingStocks(plates[0], plates)).toEqual([])
   })
+})
+
+test("a plate in a notch is clear but touching its edge is a conflict", () => {
+  const shaped: Stock = {
+    id: "l",
+    name: "L",
+    material: "Metal",
+    width: 150,
+    depth: 100,
+    height: 5,
+    color: "#888888",
+    cutouts: [{ x: 30, y: 20, width: 120, depth: 80 }],
+  }
+  const brass: Stock = {
+    ...shaped,
+    id: "brass",
+    width: 100,
+    depth: 100,
+    height: 3,
+    cutouts: undefined,
+  }
+  const aluminium = plate("a", "L", [0, 0, 0], shaped)
+  const clear = plate("b", "Brass", [40, 30, 0], brass)
+  const touching = plate("b", "Brass", [30, 30, 0], brass)
+  expect(stockBox(aluminium)).toEqual({
+    min: [0, 0, 0],
+    max: [150, 100, 5],
+  })
+  expect(touchingStocks(aluminium, [aluminium, clear])).toEqual([])
+  expect(touchingStocks(clear, [aluminium, clear])).toEqual([])
+  expect(touchingStocks(aluminium, [aluminium, touching])).toEqual(["Brass"])
+  expect(touchingStocks(touching, [aluminium, touching])).toEqual(["L"])
+})
+
+test("cut stock translates every cell, including the bottom and top", () => {
+  const size = { width: 25, depth: 12, height: 4 }
+  const box = { min: [-7, 9, 2], max: [18, 21, 6] }
+  expect(stockShape({ ...size, cutouts: [] }, [-7, 9, 2])).toEqual(box)
+  const shape = stockShape(
+    {
+      ...size,
+      cutouts: [{ x: 5, y: 8, width: 20, depth: 4 }],
+    },
+    [-7, 9, 2]
+  )
+  expect(shape).toEqual({
+    ...box,
+    parts: [
+      { min: [-7, 9, 2], max: [-2, 17, 6] },
+      { min: [-7, 17, 2], max: [-2, 21, 6] },
+      { min: [-2, 9, 2], max: [18, 17, 6] },
+    ],
+  })
+  expect(stocksTouch(shape, stockShape(size, [0, 10, 6]))).toBe(true)
+  expect(stocksTouch(shape, stockShape(size, [0, 10, 6.01]))).toBe(false)
+})
+
+test("separate bounding boxes need no pairwise cell comparisons", () => {
+  const box = stockShape({ width: 10, depth: 10, height: 5 }, [0, 0, 0])
+  const other = stockShape({ width: 10, depth: 10, height: 5 }, [11, 0, 0])
+  const parts = vi.fn(() => [box])
+  expect(
+    stocksTouch(
+      {
+        ...box,
+        get parts() {
+          return parts()
+        },
+      },
+      other
+    )
+  ).toBe(false)
+  expect(parts).not.toHaveBeenCalled()
 })

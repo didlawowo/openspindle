@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest"
 import type { Stock } from "@/domain/stock/stock"
 import { createPlate, createPlateSetup } from "./plate"
 import { MATERIAL_GAP, besideStock, plateWithStockBeside } from "./beside-stock"
+import { stockShape } from "./bed-conflicts"
 
 const stock: Stock = {
   id: "stock-1",
@@ -139,5 +140,78 @@ describe("plateWithStockBeside", () => {
     const second = beside(first, [first])
     const third = beside(first, [first, second])
     expect(third.setup.stockAnchor).not.toEqual(second.setup.stockAnchor)
+  })
+})
+
+test("a notch allows another plate when outside placements are blocked", () => {
+  const shaped = {
+    ...stock,
+    width: 150,
+    depth: 100,
+    cutouts: [{ x: 30, y: 20, width: 120, depth: 80 }],
+  }
+  const area = {
+    workArea: [150, 130, 100],
+    workAreaOrigin: [0, 0] as [number, number],
+  }
+  expect(besideStock(stockShape(shaped, [0, 0, 0]), stock, area)).toEqual([
+    40, 30, 0,
+  ])
+})
+
+describe("placement inside cut-outs", () => {
+  const area = {
+    workArea: [100, 100, 50],
+    workAreaOrigin: [5, 7] as [number, number],
+  }
+  const small = { ...stock, width: 30, depth: 30 }
+  const corner = (x: number, y: number, size: number) =>
+    stockShape(
+      {
+        ...stock,
+        cutouts: [{ x, y, width: size, depth: size }],
+      },
+      [5, 7, 3]
+    )
+
+  test("fits before both inner edges with the full gap", () => {
+    expect(besideStock(corner(0, 0, 70), small, area)).toEqual([35, 37, 3])
+  })
+
+  test("uses the last millimetres of the bed when the full gap will not fit", () => {
+    expect(besideStock(corner(65, 65, 35), small, area)).toEqual([75, 77, 3])
+    expect(besideStock(corner(0, 0, 35), small, area)).toEqual([5, 7, 3])
+    expect(besideStock(corner(70, 70, 30), small, area)).toBeNull()
+  })
+
+  test("fits a cut-out in the incoming piece around an existing rectangle", () => {
+    const center = stockShape(small, [40, 42, 3])
+    const ring = { ...stock, cutouts: [{ x: 25, y: 25, width: 50, depth: 50 }] }
+    expect(besideStock(center, ring, area)).toEqual([5, 7, 3])
+    expect(besideStock(center, stock, area)).toBeNull()
+  })
+
+  test("uses both a plain piece and a shaped neighbour to find space", () => {
+    const block = stockShape({ ...small, width: 10, depth: 10 }, [40, 42, 3])
+    expect(besideStock(corner(0, 0, 60), small, area, [block])).toEqual([
+      25, 7, 3,
+    ])
+  })
+
+  test("combines the right edge of one block and the back edge of another", () => {
+    const back = stockShape({ ...small, width: 20, depth: 20 }, [5, 80, 3])
+    const front = stockShape({ ...small, width: 35, depth: 20 }, [5, 7, 3])
+    const incoming = {
+      ...stock,
+      width: 60,
+      depth: 60,
+      cutouts: [{ x: 0, y: 0, width: 5, depth: 5 }],
+    }
+    expect(besideStock(back, incoming, area, [front])).toEqual([35, 37, 3])
+  })
+
+  test("plain pieces keep the traditional four placements", () => {
+    const center = stockShape(small, [40, 42, 3])
+    expect(besideStock(center, small, area)).toBeNull()
   })
 })

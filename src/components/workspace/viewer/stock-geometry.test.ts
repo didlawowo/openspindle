@@ -1,0 +1,77 @@
+import * as THREE from "three"
+import { expect, test } from "vitest"
+import { stockGeometry } from "./stock-geometry"
+
+const dimensions = { width: 150, depth: 100, height: 5 }
+
+test("rectangular stock retains its box and material slots", () => {
+  const geometry = stockGeometry(dimensions)
+  expect(geometry).toBeInstanceOf(THREE.BoxGeometry)
+  expect(geometry.groups.map((group) => group.materialIndex)).toEqual([
+    0, 1, 2, 3, 4, 5,
+  ])
+  geometry.dispose()
+})
+
+test("rays hit the L, not its missing corner, including from the side", () => {
+  const geometry = stockGeometry({
+    ...dimensions,
+    cutouts: [{ x: 30, y: 20, width: 120, depth: 80 }],
+  })
+  const material = new THREE.MeshBasicMaterial()
+  const mesh = new THREE.Mesh(geometry, Array(6).fill(material))
+  const hit = (x: number, y: number) =>
+    new THREE.Raycaster(
+      new THREE.Vector3(x, y, 10),
+      new THREE.Vector3(0, 0, -1)
+    ).intersectObject(mesh)
+  expect(hit(-60, 0)[0].point.z).toBe(2.5)
+  expect(hit(0, -40)[0].point.z).toBe(2.5)
+  expect(hit(0, 0)).toEqual([])
+  const side = new THREE.Raycaster(
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(-1, 0, 0)
+  ).intersectObject(mesh)
+  expect(side[0].point.x).toBe(-45)
+  expect(geometry.groups.map((group) => group.materialIndex)).toEqual([0, 4])
+  geometry.dispose()
+  material.dispose()
+})
+
+test("an internal hole has four walls, with no faces between adjacent cells", () => {
+  const geometry = stockGeometry({
+    ...dimensions,
+    cutouts: [{ x: 25, y: 15, width: 40, depth: 30 }],
+  })
+  // Eight bottom quads, twelve outer and four inner walls, then eight top quads.
+  expect(geometry.groups).toEqual([
+    { start: 0, count: 24 * 6, materialIndex: 0 },
+    { start: 24 * 6, count: 8 * 6, materialIndex: 4 },
+  ])
+  const position = geometry.getAttribute("position")
+  const normal = geometry.getAttribute("normal")
+  const walls: number[][] = []
+  for (let i = 0; i < position.count; i += 6) {
+    if (normal.getZ(i) !== 0) {
+      expect(normal.getZ(i)).toBe(i < 24 * 6 ? -1 : 1)
+      expect(position.getZ(i)).toBe(normal.getZ(i) * 2.5)
+      continue
+    }
+    const nx = normal.getX(i)
+    const ny = normal.getY(i)
+    walls.push([nx, ny, nx ? position.getX(i) : position.getY(i)])
+  }
+  expect(walls.sort()).toEqual(
+    [
+      ...Array(3).fill([-1, 0, -75]),
+      ...Array(3).fill([1, 0, 75]),
+      ...Array(3).fill([0, -1, -50]),
+      ...Array(3).fill([0, 1, 50]),
+      [1, 0, -50],
+      [-1, 0, -10],
+      [0, 1, -35],
+      [0, -1, -5],
+    ].sort()
+  )
+  geometry.dispose()
+})

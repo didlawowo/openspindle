@@ -273,18 +273,20 @@ export function generateProbing(
 
 /**
  * A new probing operation with a library probe and a strategy the plate's machine supports
- * (`strategyUnsupported`): named after the strategy, with the defaults of the method that would
- * run it on the plate fitted to the plate, selecting the probe by the number the machine's
- * firmware needs it in, or else by its post-processor number or the lowest free one.
- * `preferredTools` binds that number to the probe in the plate's table when the operation is
- * added (`bindTools`). Throws for a strategy the machine does not support, which is never
- * offered.
+ * (`strategyUnsupported`): named after the strategy, or after `name` when the caller gives one —
+ * the interface's language names it where it has the strategy's, and the domain's English where
+ * it has not — with the defaults of the method that would run it on the plate fitted to the
+ * plate, selecting the probe by the number the machine's firmware needs it in, or else by its
+ * post-processor number or the lowest free one. `preferredTools` binds that number to the probe
+ * in the plate's table when the operation is added (`bindTools`). Throws for a strategy the
+ * machine does not support, which is never offered.
  */
 export function newProbingOperation(
   plate: Plate,
   tool: Tool,
   strategy: ProbingStrategy,
-  machine: MachineProbing
+  machine: MachineProbing,
+  name?: string
 ): {
   operation: Operation
   preferredTools: ReadonlyMap<number | null, string>
@@ -312,7 +314,7 @@ export function newProbingOperation(
     ),
   } as ProbingSource
   return {
-    operation: createOperation(strategy.label, source),
+    operation: createOperation(name ?? strategy.label, source),
     preferredTools: new Map([[probe, tool.id]]),
   }
 }

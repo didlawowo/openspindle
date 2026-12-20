@@ -102,16 +102,18 @@ function strategyOffer(
 }
 
 /**
- * A new probing operation for the plate it goes to. Where the plate's table holds another tool in
- * the number the machine needs the probe in, adding puts the probe there instead.
+ * A new probing operation for the plate it goes to, named `name` — the strategy's name in the
+ * interface's language. Where the plate's table holds another tool in the number the machine
+ * needs the probe in, adding puts the probe there instead.
  */
 function probingOperation(
   plate: Plate,
   tool: Tool,
   strategy: ProbingStrategy,
-  machine: MachineProbing
+  machine: MachineProbing,
+  name: string
 ): AddedOperation {
-  const added = newProbingOperation(plate, tool, strategy, machine)
+  const added = newProbingOperation(plate, tool, strategy, machine, name)
   const replaced = replacedEntry(plate, tool, machine)
   return replaced
     ? { ...added, assignedTools: new Map([[replaced.number, tool.id]]) }
@@ -167,10 +169,10 @@ export function ProbingSteps({
               plate={plate}
               kit={kit}
               library={library}
-              onSelect={(tool) => {
+              onSelect={(tool, name) => {
                 if (
                   add((target) =>
-                    probingOperation(target, tool, strategy, machine)
+                    probingOperation(target, tool, strategy, machine, name)
                   )
                 )
                   onAdded()
@@ -186,8 +188,9 @@ export function ProbingSteps({
 /**
  * A strategy as Probing offers it for the plate (`strategyOffer`), with a picture of how it
  * probes with the probe it adds the operation with, or else with the first that can perform it.
+ * Choosing it hands its probe and its name in the interface's language to `onSelect`.
  */
-function StrategyChoice({
+export function StrategyChoice({
   strategy,
   plate,
   kit,
@@ -198,7 +201,7 @@ function StrategyChoice({
   plate: Plate
   kit: FixtureKit
   library: readonly Tool[]
-  onSelect: (tool: Tool) => void
+  onSelect: (tool: Tool, name: string) => void
 }) {
   const { t } = useTranslation("prepare")
   const { t: pt } = useTranslation("probing")
@@ -210,16 +213,17 @@ function StrategyChoice({
       : (strategyProbes(strategy, library, machine).at(0)?.tool ?? null)
   const picture = useStrategyPicture(strategy, shown, kit, library)
   const Icon = probingIcon(strategy)
+  const label = strategyLabelFor(pt, strategy)
   return (
     <StrategyItem
-      title={strategyLabelFor(pt, strategy)}
+      title={label}
       description={strategyDescriptionFor(pt, strategy)}
       picture={picture}
       icon={<Icon />}
       note={"tool" in offer ? offer.replaces : null}
       reason={"reason" in offer ? offer.reason : null}
       onSelect={() => {
-        if ("tool" in offer) onSelect(offer.tool)
+        if ("tool" in offer) onSelect(offer.tool, label)
       }}
     />
   )

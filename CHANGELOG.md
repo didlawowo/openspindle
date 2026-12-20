@@ -4,6 +4,15 @@ Every notable change to OpenSpindle, newest first. The project follows
 [semantic versioning](https://semver.org/) and
 [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [0.10.0] — 2026-12-20
+
+### Features
+
+- *(bed-photo)* The bed photo blends its pictures and follows the stock's height (#91)
+- *(probing)* The 3D probe searches 25 mm past a side by default (#98)
+- *(prepare)* The Prepare toolbar names each tool beside its icon (#90)
+- *(panel)* The Pi's screen names the 3D probe when it is in the spindle (#87)
+
 ## [0.9.0] — 2026-12-07
 
 ### Features

@@ -29,7 +29,7 @@ The corner subcodes run back-left, back-right, front-right and front-left, as se
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------- | -------------- |
 | Corner        | The corner an Outside corner or Inside corner finds                                                                                                                                                                            |           | Front-left     |
 | Axes          | The axes a Pocket center or Boss center centres: X and Y, X only or Y only                                                                                                                                                     |           | X and Y        |
-| Distance X, Y | How far the probe moves out from where it starts before it comes down and touches back: past a corner's side, or past a boss's, more than half the boss plus the ball's radius; a pocket's centring searches this far each way | 2–100 mm  | 10 mm          |
+| Distance X, Y | How far the probe moves out from where it starts before it comes down and touches back: past a corner's side, or past a boss's, more than half the boss plus the ball's radius; a pocket's centring searches this far each way | 2–100 mm  | 25 mm          |
 | Probe depth   | How far below the top, which the probe touches first, it touches the sides (corners and bosses)                                                                                                                                | 0.5–50 mm | 2 mm           |
 | Relative to   | Where the routine starts: the probe position, or one of the machine's stored anchors with X and Y from it, as for a [Z surface](touch-off.md)                                                                                  |           | Probe position |
 | Z             | The height on the bed the probe comes down to over its start before the routine, like the work origin's Z; empty, it stays where the probe change or the travel leaves it                                                      |           | Empty          |
@@ -53,7 +53,7 @@ An Outside corner, front-left, from the probe position, with the Makera 3D Probe
 ; The firmware's corner routine (M480.4) touches the top, then the left and front sides,
 ; and sets work X0 Y0 at the corner and Z0 on the top.
 ; REQUIRE: homed machine, installed 3D probe with its cable in, tested probe signal.
-; Position the probe about X5 Y5 in from the corner, over its top, before Run;
+; Position the probe about X12.5 Y12.5 in from the corner, over its top, before Run;
 ; a probe change returns above it at the firmware's clearance height.
 ; A search that touches nothing alarms the machine.
 ; Replaces work X, Y and Z of the active coordinate system; the firmware saves G54.
@@ -62,7 +62,7 @@ G21 G90
 M6 T9999
 ; Wait for the moves before it: the routine starts from where they end.
 M400
-M480.4 D2 X10 Y10 Z2
+M480.4 D2 X25 Y25 Z2
 M2
 ```
 

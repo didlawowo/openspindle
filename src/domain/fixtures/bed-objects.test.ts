@@ -159,6 +159,34 @@ describe("bedObjects", () => {
     expect(objects).toEqual([])
   })
 
+  test("uses the wall and centred horizontal shade when stock fills the full-frame view", () => {
+    // The entire sampled area is stock, so it cannot supply a bare-bed
+    // reference. The middle of the sensor has zero horizontal correction.
+    const full = { width: 4, height: 3, spindleY: 100 }
+    const data = new Uint8ClampedArray(full.width * full.height * 4).fill(180)
+    for (let x = 0; x < full.width; x++) data.set([...WALL, 255], x * 4)
+    const calibrated: MachineCamera = {
+      ...camera,
+      shade: { shading: [2, 0, 0, 0, 0], wall: 1 / 3, level: [LEVEL] },
+    }
+    const mosaic = {
+      columns: 2,
+      rows: 1,
+      photo: Int16Array.of(0, 0),
+      pixel: Float32Array.of(2, 1, 2, 2),
+    }
+    const stockArea = { min: [0, 0], max: [50, 25] } as const
+    expect(
+      bedObjects(
+        calibrated,
+        [full],
+        [{ ...full, data }],
+        { mosaic, area: stockArea, cell: 25 },
+        []
+      )
+    ).toEqual([{ kind: "stock", cells: Uint32Array.of(0, 1) }])
+  })
+
   test("finds one grey stock rectangle", () => {
     const pictures = [render([grey60x40])]
     const objects = bedObjects(camera, [photo], pictures, view, emptyFixtures)

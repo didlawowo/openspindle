@@ -141,11 +141,12 @@ class RelayClient:
 class Panel:
     """Screen state and drawing. No sockets: `send` is given, frames are pushed in."""
 
-    def __init__(self, send) -> None:
+    def __init__(self, send, probe_tool: int | None = None) -> None:
         import pygame
 
         self.pg = pygame
         self.send = send
+        self.probe_tool = probe_tool  # the machine's tool number for its 3D probe
         self.lock = threading.Lock()
         self.relay_up = False
         self.info: dict = {}
@@ -294,6 +295,12 @@ class Panel:
         self.text(surface, title, (16, 120), self.font_bold, TEXT)
         self.text(surface, detail, (16, 150), self.font, MUTED)
 
+    def tool_name(self, number: int, prefix: str) -> str:
+        """A tool as the screen names it: the 3D probe by name, any other by its number."""
+        if number == self.probe_tool:
+            return f"3D probe (T{number})"
+        return f"{prefix}T{number}"
+
     def draw_follow(self, surface) -> None:
         pg = self.pg
         status = self.status
@@ -319,10 +326,10 @@ class Panel:
             self.text(surface, f"Alarm {status.alarm}: unlock or reset on Controls", (10, y), self.font, AMBER)
             y += 26
         if status and status.tool is not None:
-            tool = f"Tool T{status.tool}"
+            tool = self.tool_name(status.tool, "Tool ")
             # The machine asks for the next tool only during a tool change.
             if status.state == "Tool" and status.requested_tool is not None:
-                tool += f" · next T{status.requested_tool}"
+                tool += f" · next {self.tool_name(status.requested_tool, '')}"
             self.text(surface, tool, (10, y), self.font, TEXT)
             y += 26
         progress = status.progress if status else None
@@ -427,6 +434,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--relay", default="127.0.0.1:2224", help="the relay's screen address")
     parser.add_argument("--window", action="store_true", help="a 480 × 320 window instead of the Pi's screen")
+    parser.add_argument("--probe-tool", type=int, help="the machine's tool number for its 3D probe, shown by name")
     parser.add_argument("--touch-swapxy", action="store_true", help="swap the touch axes")
     parser.add_argument("--touch-invx", action="store_true", help="reverse the touch X axis")
     parser.add_argument("--touch-invy", action="store_true", help="reverse the touch Y axis")
@@ -469,11 +477,11 @@ def main() -> int:
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
     pygame.display.set_caption("OpenSpindle Pi panel")
     client: RelayClient
-    panel = Panel(lambda ftype, payload: client.send(ftype, payload))
+    panel = Panel(lambda ftype, payload: client.send(ftype, payload), args.probe_tool)
     client = RelayClient(address, panel.push)
     threading.Thread(target=client.run, daemon=True).start()
     clock = pygame.time.Clock()
-    log("OK:", "panel started", relay=args.relay, window=args.window)
+    log("OK:", "panel started", relay=args.relay, window=args.window, probe_tool=args.probe_tool)
     try:
         while True:
             for event in pygame.event.get():

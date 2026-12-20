@@ -28,9 +28,9 @@ import {
 import { ArrangeTools } from "./arrange/arrange-tools"
 
 /**
- * Tools over the viewer, as icons that say what they do on hover: moving and locking what is
- * selected in it, the Probing and PCB actions, photographing the bed and setting the stock where the photo shows it, then checking the selected plate's design rules
- * and the workspace settings.
+ * Named tools over the viewer, with descriptions or unavailable reasons on hover: moving and
+ * locking the selection, Probing and PCB, photographing the bed and placing stock, checking
+ * design rules and workspace settings.
  */
 export function PrepareToolbar() {
   const { t } = useTranslation("prepare")
@@ -60,14 +60,14 @@ export function PrepareToolbar() {
             reason={probingReason}
             onClick={() => openDialog({ kind: "probing" })}
           >
-            <Crosshair />
+            <Crosshair data-icon="inline-start" />
           </ToolbarButton>
           <ToolbarButton
             label={t("toolbar.pcb")}
             description={t("toolbar.pcbDescription")}
             onClick={() => openDialog({ kind: "add-operation", preset: "pcb" })}
           >
-            <CircuitBoard />
+            <CircuitBoard data-icon="inline-start" />
           </ToolbarButton>
           <ToolbarButton
             label={
@@ -79,7 +79,11 @@ export function PrepareToolbar() {
             reason={photo.reason}
             onClick={photo.run}
           >
-            {photo.shooting ? <CircleStop /> : <Camera />}
+            {photo.shooting ? (
+              <CircleStop data-icon="inline-start" />
+            ) : (
+              <Camera data-icon="inline-start" />
+            )}
           </ToolbarButton>
           <ToolbarButton
             label={t("toolbar.placeStock")}
@@ -87,7 +91,7 @@ export function PrepareToolbar() {
             reason={place.reason}
             onClick={place.run}
           >
-            <ScanSearch />
+            <ScanSearch data-icon="inline-start" />
           </ToolbarButton>
           <Separator orientation="vertical" />
           <ToolbarButton
@@ -96,14 +100,14 @@ export function PrepareToolbar() {
             reason={hasPlate ? null : t("toolbar.noPlateToCheck")}
             onClick={() => checkPlateDesignRules(workspace.state)}
           >
-            <ShieldCheck />
+            <ShieldCheck data-icon="inline-start" />
           </ToolbarButton>
           <ToolbarButton
             label={t("toolbar.workspaceSettings")}
             description={t("toolbar.workspaceSettingsDescription")}
             onClick={() => openDialog({ kind: "workspace-settings" })}
           >
-            <Settings2 />
+            <Settings2 data-icon="inline-start" />
           </ToolbarButton>
         </div>
       </TooltipProvider>

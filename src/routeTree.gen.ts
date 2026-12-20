@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as WorkspaceRouteImport } from './routes/_workspace'
 import { Route as WorkspaceDeviceRouteImport } from './routes/_workspace/device'
 import { Route as WorkspaceJobRouteImport } from './routes/_workspace/job'
+import { Route as WorkspacePanelRouteImport } from './routes/_workspace/panel'
 import { Route as WorkspacePrepareRouteImport } from './routes/_workspace/prepare'
 
 const IndexRoute = IndexRouteImport.update({
@@ -34,6 +35,11 @@ const WorkspaceJobRoute = WorkspaceJobRouteImport.update({
   path: '/job',
   getParentRoute: () => WorkspaceRoute,
 } as any)
+const WorkspacePanelRoute = WorkspacePanelRouteImport.update({
+  id: '/panel',
+  path: '/panel',
+  getParentRoute: () => WorkspaceRoute,
+} as any)
 const WorkspacePrepareRoute = WorkspacePrepareRouteImport.update({
   id: '/prepare',
   path: '/prepare',
@@ -44,12 +50,14 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/device': typeof WorkspaceDeviceRoute
   '/job': typeof WorkspaceJobRoute
+  '/panel': typeof WorkspacePanelRoute
   '/prepare': typeof WorkspacePrepareRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/device': typeof WorkspaceDeviceRoute
   '/job': typeof WorkspaceJobRoute
+  '/panel': typeof WorkspacePanelRoute
   '/prepare': typeof WorkspacePrepareRoute
 }
 export interface FileRoutesById {
@@ -58,19 +66,21 @@ export interface FileRoutesById {
   '/_workspace': typeof WorkspaceRouteWithChildren
   '/_workspace/device': typeof WorkspaceDeviceRoute
   '/_workspace/job': typeof WorkspaceJobRoute
+  '/_workspace/panel': typeof WorkspacePanelRoute
   '/_workspace/prepare': typeof WorkspacePrepareRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/device' | '/job' | '/prepare'
+  fullPaths: '/' | '/device' | '/job' | '/panel' | '/prepare'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/device' | '/job' | '/prepare'
+  to: '/' | '/device' | '/job' | '/panel' | '/prepare'
   id:
     | '__root__'
     | '/'
     | '/_workspace'
     | '/_workspace/device'
     | '/_workspace/job'
+    | '/_workspace/panel'
     | '/_workspace/prepare'
   fileRoutesById: FileRoutesById
 }
@@ -109,6 +119,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkspaceJobRouteImport
       parentRoute: typeof WorkspaceRoute
     }
+    '/_workspace/panel': {
+      id: '/_workspace/panel'
+      path: '/panel'
+      fullPath: '/panel'
+      preLoaderRoute: typeof WorkspacePanelRouteImport
+      parentRoute: typeof WorkspaceRoute
+    }
     '/_workspace/prepare': {
       id: '/_workspace/prepare'
       path: '/prepare'
@@ -122,12 +139,14 @@ declare module '@tanstack/react-router' {
 interface WorkspaceRouteChildren {
   WorkspaceDeviceRoute: typeof WorkspaceDeviceRoute
   WorkspaceJobRoute: typeof WorkspaceJobRoute
+  WorkspacePanelRoute: typeof WorkspacePanelRoute
   WorkspacePrepareRoute: typeof WorkspacePrepareRoute
 }
 
 const WorkspaceRouteChildren: WorkspaceRouteChildren = {
   WorkspaceDeviceRoute: WorkspaceDeviceRoute,
   WorkspaceJobRoute: WorkspaceJobRoute,
+  WorkspacePanelRoute: WorkspacePanelRoute,
   WorkspacePrepareRoute: WorkspacePrepareRoute,
 }
 

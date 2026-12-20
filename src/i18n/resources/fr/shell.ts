@@ -6,7 +6,15 @@ export const frShell: UiResources["shell"] = {
     prepare: "Préparer",
     job: "Travail",
     device: "Périphérique",
+    panel: "Panneau",
     running: "(en cours)",
+  },
+  panel: {
+    region: "Panneau machine, 480 × 320",
+    follow: "Suivi",
+    controls: "Commandes",
+    tool: "Outil",
+    requestedTool: "demandé",
   },
   drop: {
     overlay: "Déposez des fichiers NC ou un projet",

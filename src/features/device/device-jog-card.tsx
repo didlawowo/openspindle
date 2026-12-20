@@ -74,11 +74,14 @@ function GoToButton({
 /** Jog steps and speed, and the XY and Z jog pads, each axis in its colour, with homing and go-to moves. */
 export function DeviceJogCard({
   limits,
+  steps = JOG_STEPS,
   reason,
   allowed,
   execute,
 }: {
   limits: ControlLimits | null
+  /** The jog steps to offer, in millimetres; the Device page's by default. */
+  steps?: readonly number[]
   reason: (key: AvailabilityKey, action?: MachineCommand) => string | null
   allowed: (action: MachineCommand) => boolean
   execute: (action: MachineCommand) => void
@@ -88,7 +91,7 @@ export function DeviceJogCard({
   const [step, setStep] = useState(1)
   const [speed, setSpeed] = useState(10)
   // Jog steps (mm) and speeds (%) the machine accepts; all of them before it reports its limits.
-  const jogSteps = JOG_STEPS.filter(
+  const jogSteps = steps.filter(
     (value) =>
       !limits ||
       (value >= limits.jogMinDistance && value <= limits.jogMaxDistance)
@@ -99,10 +102,10 @@ export function DeviceJogCard({
       (value / 100 >= limits.jogMinSpeedScale &&
         value / 100 <= limits.jogMaxSpeedScale)
   )
-  const jog = (axis: Axis, direction: number): MachineCommand => ({
+  const jog = (axis: Axis, direction: 1 | -1): MachineCommand => ({
     type: "jog",
     axis,
-    distance: step * direction,
+    distance: direction === 1 ? step : -step,
     speedScale: speed / 100,
   })
   const goTo = { reason, allowed, execute }

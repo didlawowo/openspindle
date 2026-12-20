@@ -15,12 +15,7 @@ import { Button } from "@/components/ui/button"
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert"
 import { FieldDescription } from "@/components/ui/field"
 import { Badge } from "@/components/ui/badge"
-import {
-  MachineCommandSchema,
-  isFresh,
-  outsideLimits,
-} from "@/machine/contract"
-import type { AvailabilityKey, MachineCommand } from "@/machine/contract"
+import type { MachineCommand } from "@/machine/contract"
 import {
   useMachineCommand,
   useMachineSnapshot,
@@ -37,6 +32,7 @@ import { DeviceSpindleCard } from "./device-spindle-card"
 import { DeviceStatusCard } from "./device-status-card"
 import { DeviceToolCard } from "./device-tool-card"
 import { MachineDiagnosis } from "./machine-diagnosis"
+import { machineControls } from "./machine-controls"
 import { ResetMachineDialog } from "./reset-machine-dialog"
 
 export function DevicePanel({
@@ -52,36 +48,25 @@ export function DevicePanel({
   const stop = useStopMachine()
   const reset = useResetMachine()
   const [confirmReset, setConfirmReset] = useState(false)
-  const { availability, activity, features, limits } = snapshot
+  const { activity, features, limits } = snapshot
   const device = snapshot.connection.device
-  const telemetry = isFresh(snapshot.telemetry, Date.now())
-    ? snapshot.telemetry
-    : null
-  const [notice, setNotice] = useState("")
+  const [notice, setNotice] = useState<string | null>(null)
   const pending = command.isPending || stop.isPending || reset.isPending
 
   useEffect(() => {
-    setNotice("")
+    setNotice(null)
   }, [device?.host, device?.port])
   useEffect(() => {
     if (!notice) return
-    const timer = setTimeout(() => setNotice(""), 2500)
+    const timer = setTimeout(() => setNotice(null), 2500)
     return () => clearTimeout(timer)
   }, [notice])
 
-  /** Availability decides; the schema catches out-of-range input before it is sent. */
-  const reason = (key: AvailabilityKey, action?: MachineCommand) => {
-    const entry = availability[key]
-    if (!entry.allowed) return entry.reason ?? t("common.unavailable")
-    if (action && !MachineCommandSchema.safeParse(action).success)
-      return t("panel.rangeError")
-    return action && limits ? outsideLimits(action, limits) : null
-  }
-  const allowed = (action: MachineCommand) =>
-    !pending && reason(action.type, action) === null
+  const { telemetry, name, stateText, variant, reason, allowed } =
+    machineControls(snapshot, pending, Date.now(), t)
   const execute = (action: MachineCommand) => {
     if (!allowed(action)) return
-    setNotice("")
+    setNotice(null)
     command.mutate(action, {
       onSuccess: () => setNotice(t("panel.commandConfirmed")),
     })
@@ -93,7 +78,7 @@ export function DevicePanel({
   const changeTool = (tool: number) => {
     const change: MachineCommand = { type: "changeTool", tool }
     if (!allowed(change)) return
-    setNotice("")
+    setNotice(null)
     const run = async () => {
       if (telemetry?.tool === tool)
         await command.mutateAsync({ type: "setTool", tool: -1 })
@@ -103,15 +88,6 @@ export function DevicePanel({
     run().catch(() => {})
   }
 
-  let state = "Disconnected"
-  if (snapshot.connection.restarting) state = "Restarting"
-  if (device) state = telemetry ? telemetry.state : "Waiting for status"
-  const stateText = (shown: string) => {
-    if (shown === "Disconnected") return t("panel.stateDisconnected")
-    if (shown === "Restarting") return t("panel.stateRestarting")
-    if (shown === "Waiting for status") return t("panel.stateWaiting")
-    return t(`states.${shown}`, { defaultValue: shown })
-  }
   let actionStatus = notice
   if (activity) actionStatus = `${activity.label}…`
   const failure = stop.error ?? reset.error ?? command.error
@@ -121,12 +97,10 @@ export function DevicePanel({
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex min-w-0 flex-col gap-1">
-            <h2>{device?.name ?? t("panel.notConnected")}</h2>
+            <h2>{name}</h2>
             {device && <FieldDescription>{device.host}</FieldDescription>}
           </div>
-          <Badge variant={state === "Alarm" ? "destructive" : "secondary"}>
-            {stateText(state)}
-          </Badge>
+          <Badge variant={variant}>{stateText}</Badge>
         </div>
         <div className="flex items-center gap-2">
           <Button

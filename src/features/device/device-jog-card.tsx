@@ -102,10 +102,10 @@ export function DeviceJogCard({
       (value / 100 >= limits.jogMinSpeedScale &&
         value / 100 <= limits.jogMaxSpeedScale)
   )
-  const jog = (axis: Axis, direction: number): MachineCommand => ({
+  const jog = (axis: Axis, direction: 1 | -1): MachineCommand => ({
     type: "jog",
     axis,
-    distance: step * direction,
+    distance: direction === 1 ? step : -step,
     speedScale: speed / 100,
   })
   const goTo = { reason, allowed, execute }

@@ -50,15 +50,15 @@ export function DevicePanel({
   const [confirmReset, setConfirmReset] = useState(false)
   const { activity, features, limits } = snapshot
   const device = snapshot.connection.device
-  const [notice, setNotice] = useState("")
+  const [notice, setNotice] = useState<string | null>(null)
   const pending = command.isPending || stop.isPending || reset.isPending
 
   useEffect(() => {
-    setNotice("")
+    setNotice(null)
   }, [device?.host, device?.port])
   useEffect(() => {
     if (!notice) return
-    const timer = setTimeout(() => setNotice(""), 2500)
+    const timer = setTimeout(() => setNotice(null), 2500)
     return () => clearTimeout(timer)
   }, [notice])
 
@@ -66,7 +66,7 @@ export function DevicePanel({
     machineControls(snapshot, pending, Date.now(), t)
   const execute = (action: MachineCommand) => {
     if (!allowed(action)) return
-    setNotice("")
+    setNotice(null)
     command.mutate(action, {
       onSuccess: () => setNotice(t("panel.commandConfirmed")),
     })
@@ -78,7 +78,7 @@ export function DevicePanel({
   const changeTool = (tool: number) => {
     const change: MachineCommand = { type: "changeTool", tool }
     if (!allowed(change)) return
-    setNotice("")
+    setNotice(null)
     const run = async () => {
       if (telemetry?.tool === tool)
         await command.mutateAsync({ type: "setTool", tool: -1 })

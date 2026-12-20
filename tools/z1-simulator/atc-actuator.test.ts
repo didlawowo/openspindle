@@ -375,3 +375,178 @@ describe("fake ATC actuator", () => {
     expect(reboot.tick(3000)).toEqual(["DONE 3 HOME pos=0"])
   })
 })
+
+describe("actuator edge cases", () => {
+  it("uses the slower configured homing speed and detects physical travel limits", () => {
+    const b = new FakeAtcActuator()
+    expect(b.receive("SET speed +100", 0)).toEqual(["DONE - SET speed=100"])
+    expect(b.receive("SET home_speed 200", 0)).toEqual([
+      "DONE - SET home_speed=200",
+    ])
+    expect(b.receive("1 HOME", 0)).toEqual(["ACK 1 HOME"])
+    expect(b.tick(444)).toEqual([])
+    expect(b.tick(445)).toEqual(["DONE 1 HOME pos=0"])
+
+    const far = homed()
+    far.receive("SET home_max_steps 10", 200)
+    far.receive("2 OPEN", 1000)
+    expect(far.receive("3 STOP", 1450)).toEqual([
+      "ERR 2 STOPPED",
+      "DONE 3 STOP was=moving state=UNHOMED",
+    ])
+    expect(far.receive("4 HOME", 2000)).toEqual(["ACK 4 HOME"])
+    expect(far.tick(2024)).toEqual([])
+    expect(far.tick(2025)).toEqual([
+      "ERR 4 HOME_NOT_FOUND pos=390",
+      "EVT FAULT HOME_NOT_FOUND",
+    ])
+    expect(far.receive("5 STATUS", 2025)).toEqual([
+      "DONE 5 STATUS state=FAULT pos=390 target=390 home=0 open_sensor=0 motor=off fault=HOME_NOT_FOUND",
+    ])
+    expect(far.receive("6 CLEAR", 2025)).toEqual(["DONE 6 CLEAR state=UNHOMED"])
+    expect(far.receive("7 STATUS", 2025)).toEqual([
+      "DONE 7 STATUS state=UNHOMED pos=390 target=390 home=0 open_sensor=0 motor=off fault=none",
+    ])
+  })
+
+  it("detects the switch at the backoff limit and during opening", () => {
+    const b = new FakeAtcActuator()
+    b.receive("SET home_backoff_max 20", 0)
+    expect(b.receive("1 HOME", 0)).toEqual(["ACK 1 HOME"])
+    expect(b.tick(49)).toEqual([])
+    expect(b.tick(50)).toEqual([
+      "ERR 1 SWITCH_STUCK pos=20",
+      "EVT FAULT SWITCH_STUCK",
+    ])
+    expect(b.receive("2 STATUS", 50)).toEqual([
+      "DONE 2 STATUS state=FAULT pos=20 target=20 home=1 open_sensor=0 motor=off fault=SWITCH_STUCK",
+    ])
+
+    const stuck = homed()
+    stuck.setFault("home-stuck")
+    expect(stuck.receive("2 OPEN", 1000)).toEqual(["ACK 2 OPEN"])
+    expect(stuck.tick(1317)).toEqual([])
+    expect(stuck.tick(1318)).toEqual([
+      "ERR 2 SWITCH_STUCK pos=101",
+      "EVT FAULT SWITCH_STUCK",
+    ])
+  })
+
+  it("checks the home sensor when closing completes, even after a fault change", () => {
+    const b = homed()
+    b.receive("2 OPEN", 1000)
+    expect(b.tick(1900)).toEqual(["DONE 2 OPEN pos=800"])
+    expect(b.receive("3 SET speed 800", 1900)).toEqual(["DONE 3 SET speed=800"])
+    expect(b.receive("4 CLOSE", 2000)).toEqual(["ACK 4 CLOSE"])
+    b.setFault("home-missing")
+    expect(b.tick(3199)).toEqual([])
+    expect(b.tick(3200)).toEqual([
+      "ERR 4 POSITION_LOST pos=0",
+      "EVT FAULT POSITION_LOST",
+    ])
+  })
+
+  it("resets a move and does not restore an unsaved value or the logical position", () => {
+    const b = homed()
+    b.receive("SET open_sensor_enabled 1", 200)
+    b.receive("SAVE", 200)
+    b.receive("SET speed 800", 200)
+    b.receive("1 HOME", 200)
+    expect(b.tick(1000)).toEqual(["DONE 1 HOME pos=0"])
+    b.receive("2 OPEN", 1000)
+    expect(b.tick(1600)).toEqual([])
+    expect(b.reset()).toEqual([
+      "HELLO atc-z1 fw=sim reset=external state=UNHOMED",
+    ])
+    expect(b.tick(3000)).toEqual([])
+    expect(b.receive("3 STATUS", 3000)).toEqual([
+      "DONE 3 STATUS state=UNHOMED pos=0 target=0 home=0 open_sensor=0 motor=off fault=none",
+    ])
+    expect(b.receive("4 GET speed", 3000)).toEqual(["DONE 4 GET speed=1600"])
+  })
+
+  it("reboots once midway through a nonzero move", () => {
+    const b = homed()
+    b.setFault("reboot-mid-move")
+    expect(b.receive("2 OPEN", 1000)).toEqual(["ACK 2 OPEN"])
+    expect(b.receive("3 STATUS", 1225)).toEqual([
+      "DONE 3 STATUS state=OPENING pos=200 target=800 home=0 open_sensor=0 motor=on fault=none",
+    ])
+    expect(b.tick(1449)).toEqual([])
+    expect(b.tick(1450)).toEqual([
+      "HELLO atc-z1 fw=sim reset=external state=UNHOMED",
+    ])
+    expect(b.receive("4 STATUS", 1450)).toEqual([
+      "DONE 4 STATUS state=UNHOMED pos=0 target=0 home=0 open_sensor=0 motor=off fault=none",
+    ])
+    expect(b.receive("5 HOME", 1450)).toEqual(["ACK 5 HOME"])
+    expect(b.tick(2541)).toEqual([])
+    expect(b.tick(2542)).toEqual(["DONE 5 HOME pos=0"])
+  })
+
+  it("keeps the minimum duration and clamps progress to the travel endpoints", () => {
+    const b = new FakeAtcActuator()
+    b.receive("SET home_overtravel 0", 0)
+    b.receive("SET home_backoff_max 1", 0)
+    b.receive("SET home_speed 5000", 0)
+    b.receive("SET speed 20000", 0)
+    expect(b.receive("1 HOME", 100)).toEqual(["ACK 1 HOME"])
+    expect(b.tick(99)).toEqual([])
+    expect(b.tick(104)).toEqual([])
+    expect(b.tick(105)).toEqual(["DONE 1 HOME pos=0"])
+    b.receive("2 OPEN", 1000)
+    expect(b.receive("3 STATUS", 999)).toEqual([
+      "DONE 3 STATUS state=OPENING pos=0 target=800 home=1 open_sensor=0 motor=on fault=none",
+    ])
+    expect(b.tick(5000)).toEqual(["DONE 2 OPEN pos=800"])
+    expect(b.receive("4 STATUS", 5001)).toEqual([`DONE 4 STATUS ${opened}`])
+  })
+})
+
+it("accepts the exact travel configuration boundary and clamps lost physical steps", () => {
+  const b = new FakeAtcActuator("lost-steps")
+  b.receive("SET open_steps 101", 0)
+  b.receive("SET home_max_steps 202", 0)
+  expect(b.receive("1 HOME", 0)).toEqual(["ACK 1 HOME"])
+  expect(b.tick(197)).toEqual(["DONE 1 HOME pos=0"])
+  expect(b.receive("2 OPEN", 1000)).toEqual(["ACK 2 OPEN"])
+  expect(b.tick(1318)).toEqual(["DONE 2 OPEN pos=101"])
+  expect(b.receive("3 STATUS", 1318)).toEqual([
+    "DONE 3 STATUS state=OPEN pos=101 target=101 home=1 open_sensor=0 motor=on fault=none",
+  ])
+})
+
+it.each(["open-not-confirmed", "overtravel"] as const)(
+  "does not report %s without the optional open sensor",
+  (fault) => {
+    const b = homed(fault)
+    expect(b.receive("2 OPEN", 1000)).toEqual(["ACK 2 OPEN"])
+    expect(b.tick(1900)).toEqual(["DONE 2 OPEN pos=800"])
+    expect(b.receive("3 STATUS", 1900)).toEqual([`DONE 3 STATUS ${opened}`])
+  }
+)
+
+it("keeps the previous physical and logical positions on a timed-out move", () => {
+  const b = homed()
+  b.receive("2 OPEN", 1000)
+  expect(b.tick(1900)).toEqual(["DONE 2 OPEN pos=800"])
+  b.setFault("move-timeout")
+  expect(b.receive("3 CLOSE", 2000)).toEqual(["ACK 3 CLOSE"])
+  expect(b.receive("4 STATUS", 4000)).toEqual([
+    "DONE 4 STATUS state=CLOSING pos=800 target=0 home=0 open_sensor=0 motor=on fault=none",
+  ])
+  expect(b.tick(5900)).toEqual([])
+  expect(b.tick(5901)).toEqual([
+    "ERR 3 MOVE_TIMEOUT pos=800",
+    "EVT FAULT MOVE_TIMEOUT",
+  ])
+  expect(b.receive("5 STATUS", 5901)).toEqual([
+    "DONE 5 STATUS state=FAULT pos=800 target=800 home=0 open_sensor=0 motor=off fault=MOVE_TIMEOUT",
+  ])
+  expect(b.reset()).toEqual([
+    "HELLO atc-z1 fw=sim reset=external state=UNHOMED",
+  ])
+  expect(b.receive("6 STATUS", 6000)).toEqual([
+    "DONE 6 STATUS state=UNHOMED pos=0 target=0 home=0 open_sensor=0 motor=off fault=none",
+  ])
+})

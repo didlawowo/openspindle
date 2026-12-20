@@ -68,3 +68,58 @@ it("frames lines, resets and stops on disconnect", async () => {
     server.close()
   }
 }, 10000)
+
+it("accepts a line of exactly 96 bytes and sends completion without another command", async () => {
+  const server = await serveAtc(0, "none")
+  const connection = connect(server.port)
+  try {
+    expect(await connection.read(1)).toEqual([
+      "HELLO atc-z1 fw=sim reset=poweron state=UNHOMED",
+    ])
+    connection.socket.write("1 PING".padEnd(96) + "\n2 HOME\n")
+    expect(await connection.read(3)).toEqual([
+      "DONE 1 PING atc-z1 fw=sim",
+      "ACK 2 HOME",
+      "DONE 2 HOME pos=0",
+    ])
+    connection.socket.write("   BRIDGE RESET   \n")
+    expect(await connection.read(1)).toEqual([
+      "HELLO atc-z1 fw=sim reset=external state=UNHOMED",
+    ])
+    connection.socket.write("3 STATUS\n")
+    expect(await connection.read(1)).toEqual([
+      "DONE 3 STATUS state=UNHOMED pos=0 target=0 home=1 open_sensor=0 motor=off fault=none",
+    ])
+  } finally {
+    connection.socket.destroy()
+    server.close()
+  }
+})
+
+it("applies the selected fault and closes both active and waiting clients", async () => {
+  const server = await serveAtc(0, "home-stuck")
+  const first = connect(server.port)
+  const second = connect(server.port)
+  const firstClosed = new Promise((resolve) =>
+    first.socket.once("close", resolve)
+  )
+  const secondClosed = new Promise((resolve) =>
+    second.socket.once("close", resolve)
+  )
+  try {
+    expect(await first.read(1)).toEqual([
+      "HELLO atc-z1 fw=sim reset=poweron state=UNHOMED",
+    ])
+    first.socket.write("1 HOME\n")
+    expect(await first.read(3)).toEqual([
+      "ACK 1 HOME",
+      "ERR 1 SWITCH_STUCK pos=100",
+      "EVT FAULT SWITCH_STUCK",
+    ])
+    server.close()
+    await Promise.all([firstClosed, secondClosed])
+  } finally {
+    first.socket.destroy()
+    second.socket.destroy()
+  }
+})

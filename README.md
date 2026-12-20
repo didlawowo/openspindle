@@ -70,6 +70,7 @@ If something behaves differently, **Help › Export Protocol Trace…** saves th
 - [Stored anchors](docs/stored-anchors.md), [models](docs/models.md) and [design rules](docs/design-rules.md)
 - [Device controls](docs/device-controls.md) and [diagnosis](docs/device-controls.md#diagnosis), [running programs](docs/device-jobs.md) and [the height map](docs/device-height-map.md)
 - [Project files](docs/step-nc-projects.md) and [exported NC](docs/plate-definition.md)
+- [The Pi panel's screen](docs/panel.md#installing-the-4-inch-screen-on-the-pi): installing the 4-inch touch screen on the Raspberry Pi beside the machine
 - For developers: [architecture](docs/architecture.md), [the workspace model](docs/workspace-model.md), [the firmware in the preview and its timing](docs/firmware-preview.md) and [releasing](docs/releasing.md)
 
 ## Contributing

@@ -4,6 +4,21 @@ Every notable change to OpenSpindle, newest first. The project follows
 [semantic versioning](https://semver.org/) and
 [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [0.11.0] — 2026-12-20
+
+### Features
+
+- *(machine)* Connect and monitor the ATC actuator (#79)
+- *(simulator)* Test external ATC tool changes without hardware (#80)
+- *(prepare)* Tool rack slots are assigned and shown in 3D (#82)
+- *(panel)* The Panel shows time left, jogs in 0.1/1/10 mm steps and offers Reset (#83)
+- La photo du plateau fonctionne avec le simulateur de la Z1 (#99) (#102)
+
+
+### Fixes
+
+- *(probing)* A probing operation is named after its strategy in the app's language (#106)
+
 ## [0.10.0] — 2026-12-20
 
 ### Features

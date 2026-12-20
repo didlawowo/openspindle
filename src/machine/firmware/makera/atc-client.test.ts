@@ -824,6 +824,9 @@ describe("ATC link lifecycle and wire boundaries", () => {
     const suffix = " reset=power state=UNHOMED"
     const exact =
       prefix + "x".repeat(256 - prefix.length - suffix.length) + suffix
+    // A valid 256-byte prefix must not be interpreted when trailing bytes are discarded.
+    h.reply(exact + "x")
+    expect(h.sent).toEqual([])
     // The oversized line must still be a grammatically valid HELLO, apart from its size.
     h.reply(prefix + "x".repeat(257 - prefix.length - suffix.length) + suffix)
     // Non-ASCII inside a firmware version would otherwise satisfy the HELLO grammar.

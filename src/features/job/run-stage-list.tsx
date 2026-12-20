@@ -50,6 +50,7 @@ import type {
   JobState,
 } from "@/machine/contract"
 import type { Tool } from "@/domain/tools/tool"
+import type { Plate } from "@/domain/plate/plate"
 import { cn } from "@/lib/utils"
 import {
   HeightMapFacts,
@@ -71,7 +72,7 @@ import { RunChecklistCard } from "./run-checklist-card"
 import { SaveAsAnchor } from "./save-as-anchor"
 import type { RunChecklist } from "./run-checklist"
 import { useReadAnchorsFix } from "@/features/prepare/quick-fix"
-import { runStages } from "./run-stages"
+import { runStages, stageHeight } from "./run-stages"
 import type { OperationStage, StageStatus } from "./run-stages"
 import { StageCard } from "./stage-card"
 import { ToolChangePrompt } from "./tool-change-prompt"
@@ -354,11 +355,12 @@ function Height({ z }: { z: number }) {
  * Where a 3D probing routine set the work origin, from the contacts it reported, and once it is
  * done the machine X and Y it found, to keep as an anchor.
  */
-function probe3dFacts(
+export function probe3dFacts(
   params: OriginParams,
   ball: number,
   { contacts }: ContactsMeasurement,
-  status: StageStatus,
+  stage: OperationStage,
+  plate: Plate,
   t: JobT
 ): {
   description: ReactNode
@@ -366,6 +368,7 @@ function probe3dFacts(
   found: readonly [number, number] | null
 } {
   const result = originResult(params, ball, contacts)
+  const { status } = stage
   const found = status === "done" ? foundPosition(result) : null
   const set = (["X", "Y"] as const).flatMap((axis, index) => {
     const value = result.origin[index]
@@ -374,6 +377,17 @@ function probe3dFacts(
   const facts: Fact[] = []
   if (result.top !== null)
     facts.push({ label: t("facts.top"), value: <Height z={result.top} /> })
+  const stockHeight = stageHeight(stage, plate, params.routine, result.top)
+  if (stockHeight?.measured)
+    facts.push({
+      label: t("facts.stockHeight"),
+      value: `${mm(stockHeight.height)} mm`,
+    })
+  if (stockHeight?.measured === false)
+    facts.push({
+      label: t("facts.stockHeight"),
+      value: t("facts.stockHeightUnmeasured"),
+    })
   const size = result.size.filter((value) => value !== null)
   if (size.length)
     facts.push({
@@ -457,7 +471,14 @@ function operationResults(
     source.task === "origin" &&
     ball !== null
   ) {
-    const probed = probe3dFacts(source.params, ball, contacts, status, t)
+    const probed = probe3dFacts(
+      source.params,
+      ball,
+      contacts,
+      stage,
+      subject.plate,
+      t
+    )
     description = probed.description
     facts.push(...probed.facts)
     found = probed.found

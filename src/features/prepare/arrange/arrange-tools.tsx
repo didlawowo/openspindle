@@ -30,7 +30,7 @@ export function ArrangeTools() {
         pressed={moving && moveReason === null}
         onPressedChange={setMoving}
       >
-        <Move />
+        <Move data-icon="inline-start" />
       </ToolbarToggle>
       <ToolbarToggle
         label={t("arrange.lockLabel", { label: lock.label })}
@@ -41,7 +41,11 @@ export function ArrangeTools() {
           if (target) toggleLock(workspace, target)
         }}
       >
-        {locked ? <Lock /> : <LockOpen />}
+        {locked ? (
+          <Lock data-icon="inline-start" />
+        ) : (
+          <LockOpen data-icon="inline-start" />
+        )}
       </ToolbarToggle>
     </>
   )

@@ -33,7 +33,7 @@ OpenSpindle is an Electron desktop app for preparing and running jobs on a Maker
 - Keep machine and vendor specifics (anchor ids and names, factory positions, bed registration, firmware codes) in the machine's firmware adapter (`src/machine/firmware/<vendor>`) or its fixture kit (`src/domain/fixtures/<machine>`), never in generic code.
 - Tools, tool catalogs and the starter library are data in `public/tool-libraries/`: `catalogs.json` lists them and `provenance.json` records their sources and corrections. Never hard-code tools, brands or vendor special cases in code.
 - Reuse the component that already does a job, with the same title, labels and behaviour, instead of making a variant. Keep panels lean: no helper links, explanatory notes or decorative icons unless asked.
-- Tools that act on the 3D view's selection go in the Prepare toolbar (`src/features/prepare/prepare-toolbar.tsx`), next to Probing; the viewer's left toolbar holds view options only. Prepare toolbar tools show only their icon; hovering one shows its name and what it does (`ToolbarButton` and `ToolbarToggle` in `src/components/workspace/toolbar-button.tsx`).
+- Tools that act on the 3D view's selection go in the Prepare toolbar (`src/features/prepare/prepare-toolbar.tsx`), next to Probing; the viewer's left toolbar holds view options only. Prepare toolbar tools show their icon and name; hovering one shows what it does or why it is unavailable (`ToolbarButton` and `ToolbarToggle` in `src/components/workspace/toolbar-button.tsx`).
 - When behaviour changes, update the README paragraph or the `docs/` page that describes it in the same change. Describe behaviour as it is now, without the history of earlier versions or plans.
 
 # Code layout

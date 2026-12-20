@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest"
+import { bedObjects, objectRectangle } from "./bed-objects"
 import {
   bedMosaic,
   bedToPhoto,
@@ -8,8 +9,15 @@ import {
   photoToBed,
   samplePhotos,
   shootingOrder,
+  stockSurface,
 } from "./bed-photo"
-import type { BedPhoto, Matrix3, PlanePoint } from "./bed-photo"
+import type {
+  BedMosaic,
+  BedPhoto,
+  Matrix3,
+  PlanePoint,
+  PhotoPixels,
+} from "./bed-photo"
 import type { MachineCamera } from "./fixture-kit"
 import { MakeraZ1 } from "./makera-z1/makera-z1"
 
@@ -424,6 +432,315 @@ describe("mosaicPixels", () => {
       pictures
     )
     expect([...pixels]).toEqual([0, 0, 0, 0])
+  })
+})
+
+describe("blended mosaic", () => {
+  const photos: BedPhoto[] = [
+    { ...wide, spindleY: 0 },
+    { ...wide, spindleY: 60 },
+  ]
+  const colourA = [40, 80, 120, 255]
+  const colourB = [200, 160, 40, 255]
+  const clipped = [255, 170, 140, 255]
+  const solid = (photo: BedPhoto, colour: readonly number[]): PhotoPixels => {
+    const data = new Uint8ClampedArray(photo.width * photo.height * 4)
+    for (let at = 0; at < data.length; at += 4) data.set(colour, at)
+    return { width: photo.width, height: photo.height, data }
+  }
+  // A cell can consult each view at most once. Typed arrays silently discard
+  // writes beyond the output, so bound the input reads as well.
+  const blend: typeof mosaicPixels = (mosaic, pictures, surface) => {
+    const views = mosaic.projection?.photos.length ?? 0
+    let remaining = mosaic.columns * mosaic.rows * views
+    const input = [...pictures]
+    input.at = (index) => {
+      if (remaining-- <= 0)
+        throw new RangeError("Read past the last mosaic cell")
+      return pictures.at(index)
+    }
+    return mosaicPixels(mosaic, input, surface)
+  }
+  const atPoint = ([x, y]: PlanePoint) => ({
+    min: [x - 0.5, y - 0.5] as PlanePoint,
+    max: [x + 0.5, y + 0.5] as PlanePoint,
+  })
+  const at = (point: PlanePoint, a = colourA, b = colourB) =>
+    Array.from(
+      blend(bedMosaic(level, photos, atPoint(point), 1), [
+        solid(photos[0], a),
+        solid(photos[1], b),
+      ])
+    )
+
+  test("blends with a greater weight for the photo nearer its centre", () => {
+    expect(at([100, 30])).toEqual([120, 120, 80, 255])
+    // At X 100, Y 20, the two horizontal distances are 20 and 40 mm.
+    const a = 1 - 20 / (200 * Math.SQRT2)
+    const b = 1 - 40 / (200 * Math.SQRT2)
+    expect(at([100, 20])).toEqual([
+      Math.round((40 * a + 200 * b) / (a + b)),
+      Math.round((80 * a + 160 * b) / (a + b)),
+      Math.round((120 * a + 40 * b) / (a + b)),
+      255,
+    ])
+    expect(at([100, 20])[0]).toBeLessThan(at([100, 40])[0])
+  })
+
+  test("takes unclipped colour even when the nearer photo is burnt", () => {
+    expect(at([100, 0], clipped, colourB)).toEqual(colourB)
+    expect(at([100, 60], colourA, clipped)).toEqual(colourA)
+    expect(at([100, 30], clipped, [250, 80, 40, 255])).toEqual([
+      250, 80, 40, 255,
+    ])
+    expect(at([100, 30], clipped, [141, 254, 100, 255])).toEqual([
+      198, 212, 120, 255,
+    ])
+  })
+
+  test("keeps a visible edge and leaves uncovered cells transparent", () => {
+    const single = (point: PlanePoint) =>
+      Array.from(
+        blend(bedMosaic(level, [wide], atPoint(point), 1), [
+          solid(wide, colourA),
+        ])
+      )
+    // The origin projects to (100, 100), exactly on the bottom edge.
+    expect(single([0, 0])).toEqual(colourA)
+    expect(single([0.001, 0])).toEqual(colourA)
+    expect(single([-10, 0])).toEqual([0, 0, 0, 0])
+    expect(single([-100, 0])).toEqual([0, 0, 0, 0])
+    expect(
+      Array.from(blend(bedMosaic(level, photos, atPoint([100, 30]), 1), []))
+    ).toEqual([0, 0, 0, 0])
+  })
+
+  test.each([
+    [640, 480],
+    [1024, 768],
+    [1600, 1200],
+    [1280, 720],
+  ])(
+    "places a point at %i × %i with the same horizontal field",
+    (width, height) => {
+      const photo = { width, height, spindleY: 35 }
+      const point: PlanePoint = [30, 40]
+      const focal = focalOf(480, oblique.fov) * (width / 640)
+      const pixel = project(oblique, photo, focal, [30, 40, 6])
+      expectPixel(mapPoint(bedToPhoto(oblique, photo, 6), point), pixel)
+      const picture = solid(photo, colourA)
+      const from = (Math.floor(pixel[1]) * width + Math.floor(pixel[0])) * 4
+      picture.data.set(colourB, from)
+      const mosaic = bedMosaic(oblique, [photo], atPoint(point), 1, 6)
+      expect(Array.from(blend(mosaic, [picture]))).toEqual(colourB)
+    }
+  )
+
+  test("projects the four stock edges at the top and the adjacent bed at zero", () => {
+    const surface = { area: { min: [80, 10], max: [120, 50] }, z: 19 } as const
+    // Encode the source row in red so the two heights are distinguishable
+    // even just outside the footprint, where the picture would be uniform.
+    const picture = solid(wide, colourA)
+    for (let row = 0; row < wide.height; row++)
+      for (let col = 0; col < wide.width; col++)
+        picture.data[(row * wide.width + col) * 4] = row
+
+    const sample = (point: PlanePoint, height: number) => {
+      const mosaic = bedMosaic(level, [wide], atPoint(point), 1)
+      const pixel = project(level, wide, 50, [...point, height])
+      expect(blend(mosaic, [picture], surface)[0]).toBe(Math.floor(pixel[1]))
+    }
+    sample([80, 30], surface.z)
+    sample([120, 30], surface.z)
+    sample([101, 10], surface.z)
+    sample([101, 50], surface.z)
+    sample([79, 30], 0)
+    sample([121, 30], 0)
+    sample([101, 9], 0)
+    sample([101, 51], 0)
+  })
+
+  test("registers both photos on the raised rectangle, only within its footprint", () => {
+    const area = { min: [70, 0], max: [130, 60] } as const
+    const surface = stockSurface(
+      { width: 40, depth: 40, height: 15 },
+      [80, 10, 5]
+    )
+    expect(surface).toEqual({
+      area: { min: [80, 10], max: [120, 50] },
+      z: 20,
+    })
+    expect(stockSurface(null, [80, 10, 5])).toBeNull()
+    const pictures = photos.map((photo) => {
+      const picture = solid(photo, colourA)
+      const inverse = photoToBed(level, photo, 20)
+      for (let y = 0; y < photo.height; y++) {
+        for (let x = 0; x < photo.width; x++) {
+          const point = mapPoint(inverse, [x + 0.5, y + 0.5])
+          if (
+            point &&
+            point[0] >= 80 &&
+            point[0] <= 120 &&
+            point[1] >= 10 &&
+            point[1] <= 50
+          )
+            picture.data.set(colourB, (y * photo.width + x) * 4)
+        }
+      }
+      return picture
+    })
+    const mosaic = bedMosaic(level, photos, area, 10)
+    const flat = blend(mosaic, pictures)
+    const raised = blend(mosaic, pictures, surface)
+    const pixel = (data: Uint8ClampedArray, index: number) =>
+      Array.from(data.subarray(index * 4, index * 4 + 4))
+    const separate = photos.map((photo, index) =>
+      blend(bedMosaic(level, [photo], area, 10), [pictures[index]], surface)
+    )
+    for (let row = 0; row < 6; row++) {
+      for (let col = 0; col < 6; col++) {
+        const index = row * 6 + col
+        if (row >= 1 && row <= 4 && col >= 1 && col <= 4) {
+          expect(pixel(raised, index)).toEqual(colourB)
+          for (const data of separate)
+            expect(pixel(data, index)).toEqual(colourB)
+        } else {
+          expect(pixel(raised, index)).toEqual(pixel(flat, index))
+        }
+      }
+    }
+    expect(pixel(flat, 7)).not.toEqual(colourB)
+  })
+})
+
+// An out-of-range typed-array read would look like an unassigned cell.
+// Make either end of the sample map a hard boundary during exposure estimation.
+function boundedSamples(mosaic: BedMosaic): BedMosaic {
+  const photo = new Proxy(mosaic.photo, {
+    get(samples, key) {
+      if (typeof key === "string" && !(key in samples))
+        throw new RangeError(`Unknown mosaic cell ${key}`)
+      return Reflect.get(samples, key, samples)
+    },
+  })
+  return { ...mosaic, photo }
+}
+
+describe("object placement at the stream sizes", () => {
+  const camera: MachineCamera = {
+    position: [-60, 0, 90],
+    target: [50, 0, 0],
+    fov: 45,
+    aspect: 4 / 3,
+    stops: [100],
+    shade: {
+      shading: [0, -1.525, 0, 0, 0],
+      wall: 0.04,
+      level: [Math.log((90 / 140) ** 2.2)],
+    },
+  }
+  test.each([
+    { source: "another stop", stop: 1, rgb: [220, 220, 220] },
+    { source: "glare", stop: 0, rgb: [255, 255, 255] },
+    { source: "a faint tint", stop: 0, rgb: [200, 170, 170] },
+  ])(
+    "excludes $source from the cropped photo's bare-bed quartile",
+    ({ stop, rgb }) => {
+      // At the first stop only three cells are neutral: stock, stock, bed.
+      // Sorting puts the bed first. A fourth sample would move the quartile
+      // to the stock's brightness, hiding the two adjacent stock cells.
+      const photos = [0, 60].map((spindleY) => ({
+        width: 4,
+        height: 1,
+        spindleY,
+      }))
+      const stock = [180, 180, 180, 255]
+      const bed = [90, 90, 90, 255]
+      const pictures = photos.map(({ width, height }) => ({
+        width,
+        height,
+        data: new Uint8ClampedArray([...stock, ...stock, ...bed, ...rgb, 255]),
+      }))
+      const mosaic = boundedSamples({
+        columns: 4,
+        rows: 1,
+        photo: Int16Array.of(0, 0, 0, stop),
+        pixel: Float32Array.of(0, 0, 1, 0, 2, 0, 3, 0),
+      })
+      const area = { min: [0, 0], max: [100, 25] } as const
+      const objects = bedObjects(
+        camera,
+        photos,
+        pictures,
+        { mosaic, area, cell: 25 },
+        []
+      )
+      expect(objects).toEqual([{ kind: "stock", cells: Uint32Array.of(0, 1) }])
+    }
+  )
+
+  const original = { ...vga, spindleY: 100 }
+  // The same photographed scene at each stream size: the stock is a 60 × 40
+  // rectangle and the bare bed's brightness varies with the sensor's Y.
+  const source = new Uint8ClampedArray(original.width * original.height * 4)
+  const inverse = photoToBed(camera, original)
+  for (let y = 0; y < original.height; y++) {
+    for (let x = 0; x < original.width; x++) {
+      const point = mapPoint(inverse, [x + 0.5, y + 0.5])
+      const stock =
+        point &&
+        point[0] >= 40 &&
+        point[0] <= 100 &&
+        point[1] >= 80 &&
+        point[1] <= 120
+      const gain = Math.exp((-1.525 * (y / original.height - 0.5)) / 2.2)
+      const bedBrightness = stock ? 180 : 90
+      const brightness = y < 19 ? 140 : bedBrightness * gain
+      source.set(
+        [brightness, brightness, brightness, 255],
+        (y * original.width + x) * 4
+      )
+    }
+  }
+
+  test.each([
+    [640, 480],
+    [1024, 768],
+    [1600, 1200],
+    [1280, 720],
+  ])("finds and places the stock at %i × %i", (width, height) => {
+    const photo = { width, height, spindleY: 100 }
+    const scale = original.width / width
+    const crop = (original.height - height * scale) / 2
+    const data = new Uint8ClampedArray(width * height * 4)
+    for (let y = 0; y < height; y++) {
+      const row = Math.floor(crop + (y + 0.5) * scale)
+      for (let x = 0; x < width; x++) {
+        const col = Math.floor((x + 0.5) * scale)
+        const from = (row * original.width + col) * 4
+        data.set(source.subarray(from, from + 4), (y * width + x) * 4)
+      }
+    }
+    const area = { min: [0, 50], max: [140, 150] } as const
+    const view = {
+      mosaic: boundedSamples(bedMosaic(camera, [photo], area, 1)),
+      area,
+      cell: 1,
+    }
+    const objects = bedObjects(
+      camera,
+      [photo],
+      [{ width, height, data }],
+      view,
+      []
+    )
+    expect(objects).toHaveLength(1)
+    expect(objects[0].kind).toBe("stock")
+    const rect = objectRectangle(camera, [photo], view, objects[0], 0)
+    expect(Math.abs(rect.centre[0] - 70)).toBeLessThanOrEqual(2)
+    expect(Math.abs(rect.centre[1] - 100)).toBeLessThanOrEqual(2)
+    expect(Math.abs(rect.length - 60)).toBeLessThanOrEqual(3)
+    expect(Math.abs(rect.width - 40)).toBeLessThanOrEqual(3)
   })
 })
 

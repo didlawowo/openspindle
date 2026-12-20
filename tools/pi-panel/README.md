@@ -2,7 +2,7 @@
 
 The Raspberry Pi beside the Makera Z1 links to the machine over USB and serves that link on the network. Its 4-inch touch screen (480 × 320 SPI, XPT2046 resistive touch) shows the machine's state, and jogs, stops and resets it, through the same link.
 
-- `z1_relay.py`: the relay. One link to the machine (the Z1's USB device on the Pi, or a TCP address for testing), one pilot (OpenSpindle on the Mac, port 2222) and any number of screens (port 2224, local only by default). It announces the machine on UDP 3333 under its name, so OpenSpindle knows it as the same machine.
+- `z1_relay.py`: the relay. One link to the machine (the Z1's USB device on the Pi, or a TCP address for testing), one pilot (OpenSpindle on the Mac, port 2222) and any number of screens (port 2224, local only by default). With `--name`, it announces the machine on UDP 3333 under the name the machine itself announces over Wi-Fi (`Makera_Z1_FE80` in `z1-relay.service`), so OpenSpindle knows it as the same machine whichever way it connects; a plate set up for the Z1 then follows it through the Pi.
 - `panel.py`: the screen's program, in pygame. On the Pi it draws on the screen's framebuffer and reads its touch device (`fbscreen.py`), since the SPI screen has no DRM output; `--window` opens a 480 × 320 window instead.
 - `policy.py`: what a screen may do, and when. `makera.py`: Makera framing and status reports.
 - `z1-relay.service`, `pi-panel.service`: their systemd units; `99-makera-z1.rules`: the udev rule that lets the relay open the Z1 without root.
@@ -11,7 +11,7 @@ This is a separate program for the Pi, not a browser build of OpenSpindle: OpenS
 
 ## What the screen does
 
-- **Follow**: the state, the work position in large figures, the machine position small under it, the alarm and the tool; while a program plays, its line, percentage and elapsed time. The time left is not shown: only OpenSpindle knows it, and it does not send it to the relay.
+- **Follow**: the state, the work position in large figures, the machine position small under it, the alarm and the tool, named "3D probe" when it is the number `--probe-tool` gives (9999 for the Z1 in `pi-panel.service`, as OpenSpindle numbers it); while a program plays, its line, percentage and elapsed time. The time left is not shown: only OpenSpindle knows it, and it does not send it to the relay.
 - **Controls**: jog X, Y and Z by 0.1, 1 or 10 mm at 2, 10 or 25 % of the jog speed, Unlock while the machine is in alarm, and Reset, which asks before it reboots the controller. Presses closer than 0.4 s after a command are dropped (a resistive screen bounces), and Reset's confirmation takes no press in its first 0.6 s.
 - **Stop**, at the bottom right, shown while the relay is linked to a machine and hidden otherwise. It is the controller's halt, not a hardware emergency stop.
 
@@ -37,17 +37,17 @@ Against the Z1 simulator, without a machine, from the repository root:
 
 ```
 npm run sim:z1 -- --port 2242 --camera-port 2243 --name pi-panel-sim
-python3 tools/pi-panel/z1_relay.py --upstream tcp://127.0.0.1:2242 --listen 127.0.0.1 --port 2232 --name ''
+python3 tools/pi-panel/z1_relay.py --upstream tcp://127.0.0.1:2242 --listen 127.0.0.1 --port 2232
 uv run --with pygame tools/pi-panel/panel.py --window
 ```
 
-`--name ''` keeps the relay from announcing itself on the network. OpenSpindle can connect to the relay as the pilot at 127.0.0.1:2232.
+Without `--name` the relay does not announce itself on the network. OpenSpindle can connect to the relay as the pilot at 127.0.0.1:2232.
 
 `uv run --with pytest pytest tools/pi-panel` runs the policy's tests.
 
 ## Install on the Pi
 
-These steps need root on the Pi, and the screen itself first: its overlay and checks are in docs/panel.md, "Installing the 4-inch screen on the Pi" ([pull request #84](https://github.com/didlawowo/openspindle/pull/84) until it is merged).
+These steps need root on the Pi, and the screen itself first: its overlay and checks are in docs/panel.md, "Installing the 4-inch screen on the Pi".
 
 1. Stop the earlier bridge if it runs: `sudo systemctl disable --now z1-usb-pont.service`
 2. Accounts and fonts: `sudo useradd --system --no-create-home --groups video,input pi-panel`, `sudo useradd --system --no-create-home --groups plugdev z1pont` if the earlier bridge did not create it, and `sudo apt install fonts-dejavu-core fontconfig` (Raspberry Pi OS Lite has no fonts; pygame finds them through `fc-list`).

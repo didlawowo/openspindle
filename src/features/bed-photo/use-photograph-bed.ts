@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { log } from "@/app/errors/log"
+import { firmwareSetup } from "@/app/workspace/firmware-setup"
 import { bedPositionOf } from "@/app/workspace/machine-program"
 import { useSelectedPlate } from "@/app/workspace/workspace-context"
 import {
@@ -20,7 +21,7 @@ import type { BedArea, BedPhoto } from "@/domain/fixtures/bed-photo"
 import type { FixtureKit } from "@/domain/fixtures/fixture-kit"
 import { kitForPlate } from "@/domain/fixtures/catalog"
 import type { Point3 } from "@/domain/primitives"
-import { machineId } from "@/machine/contract"
+import { isSimulator, machineId } from "@/machine/contract"
 import type { MachineSnapshot } from "@/machine/contract"
 import {
   useMachineCommand,
@@ -34,13 +35,12 @@ import {
   stopRequested,
   useBedPicture,
 } from "./bed-picture"
-import { CameraSilentError, decodePhoto, watchFrames } from "./camera-frames"
+import { CameraSilentError } from "./camera-frames"
+import { photoSource } from "./photo-source"
+import type { Capture } from "./photo-source"
 
 /** The side of a cell of the bed's picture, in millimetres. */
 const CELL = 0.5
-/** The picture kept after a move: the ones before it were taken while the exposure settled. */
-const SETTLE_FRAMES = 5
-const FRAME_TIMEOUT_MS = 20000
 /** How far X or Z may read from where the photos began before the bed is taken to have moved otherwise. */
 const DRIFT = 0.05
 
@@ -108,7 +108,11 @@ export function usePhotographBed() {
       if (!at || !onBed) throw new Error(t("bedPhoto.noPosition"))
       return { at, y: onBed[1] }
     }
-    const frames = watchFrames(machine)
+    const scene =
+      connection.device && isSimulator(connection.device)
+        ? firmwareSetup(plate, kit)
+        : null
+    const frames = photoSource(machine, camera, scene)
     setShooting({ done: 0, total: stops.length })
     try {
       // The machine as it is now, not as the last command left it: another screen may have
@@ -120,7 +124,7 @@ export function usePhotographBed() {
         if (stopRequested()) throw new StoppedError()
       }
       // A camera that gives nothing is found before the machine moves.
-      await frames.next(1, FRAME_TIMEOUT_MS)
+      await frames.ready()
       keepGoing()
       const parked = place(await park())
       const still = async () => {
@@ -131,7 +135,7 @@ export function usePhotographBed() {
         if (drifted) throw new Error(t("bedPhoto.drifted"))
         return here
       }
-      const photos: { jpeg: Uint8Array; spindleY: number }[] = []
+      const photos: { capture: Capture; spindleY: number }[] = []
       for (const stop of shootingOrder(parked.y, stops)) {
         for (;;) {
           keepGoing()
@@ -147,14 +151,14 @@ export function usePhotographBed() {
             speedScale: limits.jogMaxSpeedScale,
           })
         }
-        const jpeg = await frames.next(SETTLE_FRAMES, FRAME_TIMEOUT_MS)
-        photos.push({ jpeg, spindleY: (await still()).y })
+        const capture = await frames.next()
+        photos.push({ capture, spindleY: (await still()).y })
         setShooting({ done: photos.length, total: stops.length })
       }
       keepGoing()
       await park()
       const pictures = await Promise.all(
-        photos.map(({ jpeg }) => decodePhoto(jpeg))
+        photos.map(({ capture, spindleY }) => capture(spindleY))
       )
       const { min, max } = kit.bed.bounds
       const area: BedArea = { min: [min[0], min[1]], max: [max[0], max[1]] }
@@ -163,12 +167,18 @@ export function usePhotographBed() {
         height,
         spindleY: photos[index].spindleY,
       }))
-      const mosaic = bedMosaic(camera, taken, area, CELL)
+      const mosaic = bedMosaic(frames.camera, taken, area, CELL)
       const view: BedView = { mosaic, area, cell: CELL }
       // The photo is worth keeping even when nothing can be told from it.
       let objects: readonly BedObject[] = []
       try {
-        objects = bedObjects(camera, taken, pictures, view, clampSizes(kit))
+        objects = bedObjects(
+          frames.camera,
+          taken,
+          pictures,
+          view,
+          clampSizes(kit)
+        )
       } catch (error) {
         log.error("Finding what lies on the bed failed", error)
       }
@@ -185,7 +195,7 @@ export function usePhotographBed() {
         },
         {
           deviceId: plate.setup.deviceId,
-          camera,
+          camera: frames.camera,
           photos: taken,
           view,
           objects,

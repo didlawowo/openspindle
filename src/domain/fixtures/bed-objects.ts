@@ -3,6 +3,7 @@ import type {
   BedArea,
   BedMosaic,
   BedPhoto,
+  BedPicture,
   Matrix3,
   PhotoPixels,
   PlanePoint,
@@ -563,7 +564,7 @@ function stopLevel(camera: MachineCamera, shade: BedShade, photo: BedPhoto) {
   return shade.level.at(nearest) ?? 0
 }
 
-function median(values: number[]) {
+function median(values: number[] | Uint8Array) {
   const sorted = Float64Array.from(values).sort()
   const middle = sorted.length >> 1
   return sorted.length % 2
@@ -941,4 +942,74 @@ function withoutHoles(
     for (const cell of group) filled[cell] = 1
   }
   return filled
+}
+
+/**
+ * A visual second pass on the bed plane. The rectangles used for placing a block
+ * deliberately bridge holes. Keep shadows, openings, clipped highlights and thin
+ * projections visible as uncertainty here, without changing placement or probing.
+ */
+export function recognitionPicture(
+  picture: BedPicture,
+  objects: readonly BedObject[],
+  cellSize: number
+): BedPicture {
+  const { columns, rows, pixels } = picture
+  const grid = { columns, rows }
+  const output = pixels.slice()
+  const tint = (cell: number, colour: readonly number[]) => {
+    const start = cell * 4
+    for (let channel = 0; channel < 3; channel++) {
+      output[start + channel] =
+        pixels[start + channel] * 0.45 + colour[channel] * 0.55
+    }
+  }
+  const levels = new Uint8Array(columns * rows)
+  for (let cell = 0; cell < levels.length; cell++) {
+    const start = cell * 4
+    const r = pixels[start]
+    const g = pixels[start + 1]
+    const b = pixels[start + 2]
+    if (pixels[start + 3] && !pixelLook(r, g, b).burnt)
+      levels[cell] = Math.round((r + g + b) / 3)
+  }
+
+  const uncertain = [255, 170, 35]
+  const material = [0, 184, 232]
+  const fixture = [238, 42, 105]
+  // Appearance thresholds for this preview only, never machining tolerances.
+  const relativeBrightness = 0.94
+  const patchRadius = 7 / cellSize
+  const supported = new Uint8Array(levels.length)
+  const claims = new Uint8Array(levels.length)
+  for (const { kind, cells } of objects) {
+    if (kind !== "stock") continue
+    // Compare each piece to itself so a dark piece beside a bright one is retained.
+    const samples = Uint8Array.from(cells, (cell) => levels[cell]).filter(
+      Boolean
+    )
+    const typical = samples.length ? median(samples) : 0
+    for (const cell of cells) {
+      claims[cell]++
+      if (levels[cell] && levels[cell] >= typical * relativeBrightness)
+        supported[cell] = 1
+    }
+  }
+  // Reject narrow slivers and keep a visible band along uncertain boundaries.
+  for (const { kind, cells } of objects) {
+    if (kind === "fixture") for (const cell of cells) supported[cell] = 0
+  }
+  for (let cell = 0; cell < claims.length; cell++)
+    if (claims[cell] > 1) supported[cell] = 0
+  const interior = eroded(
+    opened(supported, grid, patchRadius),
+    grid,
+    Math.ceil(STOCK_EDGE / cellSize)
+  )
+  for (let cell = 0; cell < claims.length; cell++) {
+    if (claims[cell]) tint(cell, interior[cell] ? material : uncertain)
+  }
+  for (const { kind, cells } of objects)
+    if (kind === "fixture") for (const cell of cells) tint(cell, fixture)
+  return { ...picture, pixels: output }
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import {
   Camera,
+  ScanSearch,
   Cuboid,
   Cylinder,
   Layers3,
@@ -31,6 +32,7 @@ import type { ViewMode } from "@/components/workspace/bed-viewer"
 import { keyForViewer } from "@/components/workspace/viewer/setup-arranger"
 import {
   toggleBedPicture,
+  toggleRecognition,
   useBedPicture,
 } from "@/features/bed-photo/bed-picture"
 import { isVisualStyle, useVisualStyle } from "./visual-style"
@@ -195,6 +197,18 @@ export function ViewerToolbar({ camera }: { camera: ViewerCamera }) {
           onPressedChange={toggleBedPicture}
         >
           <Camera />
+        </Toggle>
+      )}
+      {bedPicture.shown && bedPicture.recognition && (
+        <Toggle
+          size="sm"
+          className="size-8"
+          pressed={bedPicture.inspecting}
+          aria-label={t("toolbar.recognition")}
+          title={t("toolbar.recognition")}
+          onPressedChange={toggleRecognition}
+        >
+          <ScanSearch />
         </Toggle>
       )}
       <Separator />

@@ -11,13 +11,17 @@ import {
   shootingOrder,
   stockSurface,
 } from "@/domain/fixtures/bed-photo"
-import { bedObjects, fixtureFootprints } from "@/domain/fixtures/bed-objects"
+import {
+  bedObjects,
+  fixtureFootprints,
+  recognitionPicture,
+} from "@/domain/fixtures/bed-objects"
 import type {
   BedObject,
   BedView,
   FootprintSize,
 } from "@/domain/fixtures/bed-objects"
-import type { BedArea, BedPhoto } from "@/domain/fixtures/bed-photo"
+import type { BedArea, BedPhoto, BedPicture } from "@/domain/fixtures/bed-photo"
 import type { FixtureKit } from "@/domain/fixtures/fixture-kit"
 import { kitForPlate } from "@/domain/fixtures/catalog"
 import type { Point3 } from "@/domain/primitives"
@@ -171,6 +175,7 @@ export function usePhotographBed() {
       const view: BedView = { mosaic, area, cell: CELL }
       // The photo is worth keeping even when nothing can be told from it.
       let objects: readonly BedObject[] = []
+      let recognition: BedPicture | null = null
       try {
         objects = bedObjects(
           frames.camera,
@@ -179,6 +184,19 @@ export function usePhotographBed() {
           view,
           clampSizes(kit)
         )
+        // Detection cells are on the bed plane, even when the ordinary photo
+        // is projected onto a raised stock surface.
+        if (objects.length)
+          recognition = recognitionPicture(
+            {
+              area,
+              columns: mosaic.columns,
+              rows: mosaic.rows,
+              pixels: mosaicPixels(mosaic, pictures),
+            },
+            objects,
+            CELL
+          )
       } catch (error) {
         log.error("Finding what lies on the bed failed", error)
       }
@@ -199,7 +217,8 @@ export function usePhotographBed() {
           photos: taken,
           view,
           objects,
-        }
+        },
+        recognition
       )
       toast.success(t("bedPhoto.done"))
     } catch (error) {

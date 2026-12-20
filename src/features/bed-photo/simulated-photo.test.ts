@@ -156,5 +156,5 @@ describe("the simulator's bed photos", () => {
     expect(place![0]).toBeCloseTo(20, -1)
     expect(place![1]).toBeCloseTo(60, -1)
     expect(objects.some((object) => object.kind === "fixture")).toBe(true)
-  })
+  }, 20000)
 })

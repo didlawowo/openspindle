@@ -82,9 +82,10 @@ it("accepts a line of exactly 96 bytes and sends completion without another comm
       "ACK 2 HOME",
       "DONE 2 HOME pos=0",
     ])
-    connection.socket.write("   BRIDGE RESET   \n")
-    expect(await connection.read(1)).toEqual([
+    connection.socket.write("   BRIDGE RESET   \n4 P\rING\n")
+    expect(await connection.read(2)).toEqual([
       "HELLO atc-z1 fw=sim reset=external state=UNHOMED",
+      "DONE 4 PING atc-z1 fw=sim",
     ])
     connection.socket.write("3 STATUS\n")
     expect(await connection.read(1)).toEqual([

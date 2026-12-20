@@ -104,7 +104,7 @@ export class FakeAtcActuator {
 
   private injection: AtcFault
 
-  constructor(injection: AtcFault = "none") {
+  constructor(injection: AtcFault = ATC_FAULTS[0]) {
     this.injection = injection
   }
 
@@ -150,22 +150,23 @@ export class FakeAtcActuator {
   }
 
   disconnect(): void {
-    if (this.move) this.stop("-")
+    if (this.move) this.interrupt()
   }
 
-  private stop(id: string): string[] {
-    const replies = []
+  private interrupt(): Move | null {
     const move = this.move
     if (move) {
-      replies.push(`ERR ${move.id} STOPPED`)
       this.move = null
       this.target = this.pos
     }
     this.forget()
-    replies.push(
-      `DONE ${id} STOP was=${move ? "moving" : "idle"} state=${this.state}`
-    )
-    return replies
+    return move
+  }
+
+  private stop(id: string): string[] {
+    const move = this.interrupt()
+    const done = `DONE ${id} STOP was=${move ? "moving" : "idle"} state=${this.state}`
+    return move ? [`ERR ${move.id} STOPPED`, done] : [done]
   }
 
   private fail(id: string, fault: string): string[] {
@@ -220,11 +221,12 @@ export class FakeAtcActuator {
       this.state = "OPENING"
       to = p.open_steps
       physicalTo = to
-      duration = travelMs(Math.abs(to - this.pos), p.speed, p.accel)
+      // OPEN starts only from the homed, CLOSED position (zero).
+      duration = travelMs(to, p.speed, p.accel)
       if (this.injection === "home-stuck") {
         fault = "SWITCH_STUCK"
         physicalTo = to = clear + 1
-        duration = travelMs(to - this.pos, p.speed, p.accel)
+        duration = travelMs(to, p.speed, p.accel)
       } else {
         if (this.injection === "lost-steps")
           physicalTo = Math.max(0, to - clear - 1)
@@ -239,7 +241,9 @@ export class FakeAtcActuator {
     } else {
       this.state = "CLOSING"
       duration = travelMs(this.pos, p.speed, p.accel)
-      if (this.pos - this.physical + p.home_overtravel > clear) {
+      // OPEN completes either at its target or with the injected loss of
+      // clear + 1 steps. No geometry setting changes while OPEN.
+      if (this.pos !== this.physical) {
         fault = "POSITION_LOST"
         to = this.pos - this.physical + p.home_overtravel
         physicalTo = p.home_overtravel
@@ -305,8 +309,9 @@ export class FakeAtcActuator {
 
   private command(line: string, now: number): string[] {
     if (line.length > 96) return ["ERR - LINE_TOO_LONG"]
-    const words = line.trim().split(/[ \t]+/)
-    let verb = words.shift() ?? ""
+    // split() always returns at least one token, even for an empty line.
+    const [first, ...words] = line.trim().split(/[ \t]+/)
+    let verb = first
     let id = "-"
     if (!verb) return []
     if (/^\d/.test(verb)) {

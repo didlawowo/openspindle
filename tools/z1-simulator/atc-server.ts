@@ -1,5 +1,5 @@
 import { createServer } from "node:net"
-import type { Socket } from "node:net"
+import type { AddressInfo, Socket } from "node:net"
 import { FakeAtcActuator } from "./atc-actuator.ts"
 import type { AtcFault } from "./atc-actuator.ts"
 
@@ -78,9 +78,8 @@ export function serveAtc(
     server.once("error", reject)
     server.listen(port, "127.0.0.1", () => {
       const timer = setInterval(() => send(board.tick(Date.now())), 5)
-      const address = server.address()
-      if (!address || typeof address === "string")
-        throw new Error("ATC TCP address unavailable")
+      // The listen callback runs only after a successful TCP bind, not a pipe.
+      const address = server.address() as AddressInfo
       resolve({
         port: address.port,
         close: () => {

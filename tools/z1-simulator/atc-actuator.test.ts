@@ -23,6 +23,7 @@ describe("fake ATC actuator", () => {
     expect(travelMs(100, 1000, 10000)).toBe(200)
     expect(travelMs(800, 1600, 4000)).toBe(900)
     expect(travelMs(0, 1000, 10000)).toBe(0)
+    expect(travelMs(9, 21, 49)).toBe(857.1428571428572)
   })
 
   it("boots unhomed, parses ids and reports exact replies", () => {
@@ -318,7 +319,8 @@ describe("fake ATC actuator", () => {
     expect(b.receive("2 OPEN", 1000)).toEqual(["ACK 2 OPEN"])
     expect(b.tick(1900)).toEqual(["DONE 2 OPEN pos=800"])
     expect(b.receive("3 CLOSE", 2000)).toEqual(["ACK 3 CLOSE"])
-    expect(b.tick(3000)).toEqual([
+    expect(b.tick(2824)).toEqual([])
+    expect(b.tick(2825)).toEqual([
       "ERR 3 POSITION_LOST pos=121",
       "EVT FAULT POSITION_LOST",
     ])
@@ -336,6 +338,9 @@ describe("fake ATC actuator", () => {
       expect(b.tick(1950)).toEqual([
         "ERR 2 OPEN_NOT_CONFIRMED pos=800",
         "EVT FAULT OPEN_NOT_CONFIRMED",
+      ])
+      expect(b.receive("3 STATUS", 1950)).toEqual([
+        "DONE 3 STATUS state=FAULT pos=800 target=800 home=0 open_sensor=0 motor=off fault=OPEN_NOT_CONFIRMED",
       ])
     }
   )
@@ -407,6 +412,10 @@ describe("actuator edge cases", () => {
     expect(far.receive("7 STATUS", 2025)).toEqual([
       "DONE 7 STATUS state=UNHOMED pos=390 target=390 home=0 open_sensor=0 motor=off fault=none",
     ])
+    far.receive("SET home_max_steps 1200", 2025)
+    expect(far.receive("8 HOME", 3000)).toEqual(["ACK 8 HOME"])
+    expect(far.tick(4066)).toEqual([])
+    expect(far.tick(4067)).toEqual(["DONE 8 HOME pos=0"])
   })
 
   it("detects the switch at the backoff limit and during opening", () => {
@@ -429,6 +438,13 @@ describe("actuator edge cases", () => {
     expect(stuck.tick(1318)).toEqual([
       "ERR 2 SWITCH_STUCK pos=101",
       "EVT FAULT SWITCH_STUCK",
+    ])
+    expect(stuck.receive("3 STATUS", 1318)).toEqual([
+      "DONE 3 STATUS state=FAULT pos=101 target=101 home=1 open_sensor=0 motor=off fault=SWITCH_STUCK",
+    ])
+    stuck.setFault("none")
+    expect(stuck.receive("4 STATUS", 1318)).toEqual([
+      "DONE 4 STATUS state=FAULT pos=101 target=101 home=0 open_sensor=0 motor=off fault=SWITCH_STUCK",
     ])
   })
 
@@ -548,5 +564,49 @@ it("keeps the previous physical and logical positions on a timed-out move", () =
   ])
   expect(b.receive("6 STATUS", 6000)).toEqual([
     "DONE 6 STATUS state=UNHOMED pos=0 target=0 home=0 open_sensor=0 motor=off fault=none",
+  ])
+})
+
+it("parses multiple delimiters, prefixed names and invalid ids without commands", () => {
+  const b = new FakeAtcActuator()
+  expect(b.receive("  12  \t PING  ", 0)).toEqual([
+    "DONE 12 PING atc-z1 fw=sim",
+  ])
+  expect(b.receive("BAD1", 0)).toEqual(["ERR - UNKNOWN_COMMAND BAD1"])
+  expect(b.receive("1234567890", 0)).toEqual([
+    "ERR - BAD_ARGUMENT id must be 1-9 digits",
+  ])
+  expect(b.receive("SET home_overtravel -0", 0)).toEqual([
+    "DONE - SET home_overtravel=0",
+  ])
+})
+
+it("accepts a home search from exactly the configured limit", () => {
+  const b = homed()
+  b.receive("SET home_max_steps 10", 200)
+  b.receive("2 OPEN", 1000)
+  expect(b.receive("3 STOP", 1033.75)).toEqual([
+    "ERR 2 STOPPED",
+    "DONE 3 STOP was=moving state=UNHOMED",
+  ])
+  expect(b.receive("4 STATUS", 1033.75)).toEqual([
+    "DONE 4 STATUS state=UNHOMED pos=30 target=30 home=0 open_sensor=0 motor=off fault=none",
+  ])
+  expect(b.receive("5 HOME", 2000)).toEqual(["ACK 5 HOME"])
+  expect(b.tick(2166)).toEqual([])
+  expect(b.tick(2167)).toEqual(["DONE 5 HOME pos=0"])
+})
+
+it("allows closing despite newly invalid homing bounds", () => {
+  const b = homed()
+  b.receive("2 OPEN", 1000)
+  expect(b.tick(1900)).toEqual(["DONE 2 OPEN pos=800"])
+  expect(b.receive("3 SET home_max_steps 1601", 1900)).toEqual([
+    "DONE 3 SET home_max_steps=1601",
+  ])
+  expect(b.receive("4 CLOSE", 2000)).toEqual(["ACK 4 CLOSE"])
+  expect(b.tick(2900)).toEqual(["DONE 4 CLOSE pos=0"])
+  expect(b.receive("5 HOME", 3000)).toEqual([
+    "ERR 5 BAD_CONFIG home_max_steps>2*open_steps",
   ])
 })

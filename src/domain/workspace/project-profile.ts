@@ -15,11 +15,14 @@ import type { BedSetupAnchors } from "../plate/bed-setup"
 import type { Plate, PlateSetup } from "../plate/plate"
 import { withAnchors } from "../plate/work-origin"
 import { EntityIdSchema } from "../primitives"
+import { ToolRackSchema } from "../fixtures/tool-rack"
+import type { ToolRack } from "../fixtures/tool-rack"
 
 /** The project's device and its last known placement data, independent of local libraries. */
 export const ProjectProfileSchema = z
   .object({
     deviceId: EntityIdSchema.nullable(),
+    toolRacks: z.record(z.string(), ToolRackSchema.nullable()).optional(),
     bedSetupId: EntityIdSchema.nullable(),
     anchors: StoredAnchorSetupSchema.nullable(),
     bedSetups: z.record(
@@ -35,6 +38,7 @@ export const ProjectProfileSchema = z
 
 export type ProjectProfile = {
   readonly deviceId: string | null
+  readonly toolRacks?: Readonly<Record<string, ToolRack | null>>
   readonly bedSetupId: string | null
   readonly anchors: StoredAnchorSetup | null
   readonly bedSetups: BedSetupAnchors
@@ -65,6 +69,14 @@ export function projectProfileOf(plates: readonly Plate[]): ProjectProfile {
   }
 }
 
+/** The rack saved for a particular device, or for the disconnected workspace. */
+export function profileRack(profile: ProjectProfile, deviceId: string | null) {
+  const key = deviceId ?? ""
+  return profile.toolRacks && Object.hasOwn(profile.toolRacks, key)
+    ? profile.toolRacks[key]
+    : undefined
+}
+
 /** A plate adopts the project's device without changing stock, operations or placed fixtures. */
 export function setupOnProject(
   setup: PlateSetup,
@@ -72,7 +84,9 @@ export function setupOnProject(
   refresh = false
 ): PlateSetup {
   const sameDevice = setup.deviceId === profile.deviceId
-  if (sameDevice && !refresh) return setup
+  const rack = profileRack(profile, profile.deviceId)
+  const toolRack = rack === undefined && sameDevice ? setup.toolRack : rack
+  if (sameDevice && !refresh && setup.toolRack === toolRack) return setup
   const bedSetupId = sameDevice
     ? (setup.bedSetupId ?? null)
     : profile.bedSetupId
@@ -85,6 +99,7 @@ export function setupOnProject(
     )
   if (
     sameDevice &&
+    setup.toolRack === toolRack &&
     (setup.bedSetupId ?? null) === bedSetupId &&
     JSON.stringify(setup.anchors) === JSON.stringify(anchors)
   )
@@ -93,5 +108,6 @@ export function setupOnProject(
     ...withAnchors(setup, anchors),
     deviceId: profile.deviceId,
     bedSetupId,
+    toolRack,
   }
 }

@@ -23,6 +23,7 @@ import { HEIGHT_MAP } from "./strategies/height-map"
 import { ROUTINES } from "./strategies/routines"
 import { cornerDescents } from "./3d-probe/blocks"
 import { Z_PROBE } from "./strategies/z-probe"
+import { Z1_TOOL_RACK } from "./tool-rack"
 import { probe3dBedZ } from "./tool-setter"
 import { Z1TopClamp } from "./top-clamp"
 import { Z1_PROBING_SECTIONS } from "./wired-probe/blocks"
@@ -61,6 +62,7 @@ export class MakeraZ1 extends FixtureKit {
   readonly workArea: Point3 = [200, 200, 100]
   readonly workAreaOrigin = [-12, -12] as const
   readonly bed = new Z1Bed()
+  readonly toolRack = Z1_TOOL_RACK
   /**
    * The firmware selects a Z touch probe, such as Makera's wired Probe 2.0, as T0 and the 3D
    * probe as T9999, its own number for it. It finds origins with T9999 active (its 3D probing

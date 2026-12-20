@@ -11,6 +11,7 @@ import type { Result } from "../primitives"
 import type { MachineProbing } from "../probing/strategy"
 import type { Fixture } from "./fixture"
 import type { MachineBed } from "./machine-bed"
+import type { ToolRack } from "./tool-rack"
 
 /** One of a kit's fixtures, with the kit versions it arrived and was last corrected in. */
 export type KitFixture = {
@@ -127,6 +128,8 @@ export abstract class FixtureKit {
   abstract readonly camera: MachineCamera | null
   /** Its fixtures, in the order profiles list them. */
   abstract readonly fixtures: readonly KitFixture[]
+  /** Optional rack template; it is not installed until the user configures it. */
+  readonly toolRack?: ToolRack
   /**
    * The NC block that retracts the tool to the machine's clearance height, moving only Z, in
    * machine coordinates and millimetres. Compiling puts it at every operation boundary, before

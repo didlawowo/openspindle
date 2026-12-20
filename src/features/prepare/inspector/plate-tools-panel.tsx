@@ -15,6 +15,7 @@ import {
 import type { Plate, PlateTool } from "@/domain/plate/plate"
 import { isProbeSlot } from "@/domain/tools/tool-table"
 import { openDialog } from "@/features/shell/dialogs"
+import { ToolRackPanel } from "./tool-rack-panel"
 
 export const toolNumberLabel = (
   t: TFunction<"prepare">,
@@ -118,6 +119,7 @@ export function PlateToolsPanel({ plate }: { plate: Plate }) {
           </div>
         )
       })}
+      <ToolRackPanel plate={plate} />
       {!entries.length && (
         <FieldDescription>{t("tools.noTools")}</FieldDescription>
       )}

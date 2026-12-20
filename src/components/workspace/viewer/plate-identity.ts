@@ -107,6 +107,7 @@ const PLATE_EQUALITY: FieldEquality<ViewerPlate> = {
   ),
   anchorSetup: Object.is,
   fixtures: Object.is,
+  rackBoxes: (a, b) => JSON.stringify(a) === JSON.stringify(b),
   deviceId: Object.is,
 }
 

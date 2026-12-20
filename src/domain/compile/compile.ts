@@ -4,6 +4,7 @@ import type { GCodeProgram } from "@/domain/nc/gcode"
 import { PLATE_SUBJECT, error, operationSubject } from "../diagnostics"
 import type { Diagnostic } from "../diagnostics"
 import { kitForPlate } from "../fixtures/catalog"
+import { rackDiagnostics } from "../fixtures/rack-diagnostics"
 import type { FixtureKit } from "../fixtures/fixture-kit"
 import { kindOf } from "../operations/kinds"
 import type { ResolveContext, ResolvedNc } from "../operations/kinds"
@@ -279,7 +280,7 @@ function unreadableLines(
 function compileUncached(plate: Plate, tools: readonly Tool[]): CompiledPlate {
   const kit = kitForPlate(plate)
   const context: ResolveContext = { kit, tools }
-  const diagnostics: Diagnostic[] = []
+  const diagnostics: Diagnostic[] = rackDiagnostics(plate, kit, tools)
   const resolved: Resolved[] = []
   for (const operation of plate.operations) {
     const result = kindOf(operation).resolve(operation, plate, context)

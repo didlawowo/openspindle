@@ -6,6 +6,7 @@ import type { Stock } from "@/domain/stock/stock"
 import type { ToolShape } from "@/domain/tools/tool-shape"
 import type { StoredAnchorSetup } from "@/domain/anchors/stored-anchors"
 import type { LineRange } from "../bed-viewer-layout"
+import type { RackBox } from "@/domain/fixtures/rack-diagnostics"
 
 /**
  * What the 3D viewer draws: the viewer feature compiles a plate into it (features/viewer), and
@@ -57,6 +58,7 @@ export type ViewerPlate = {
   storedAnchors?: StoredAnchor[]
   anchorSetup?: StoredAnchorSetup
   fixtures?: FixtureInstance[]
+  rackBoxes?: readonly RackBox[]
   /**
    * The device the plate is set up for. With its fixtures, it names the machine whose bed and
    * probe the plate is drawn with (`kitForSetup`).

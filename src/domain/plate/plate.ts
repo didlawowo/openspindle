@@ -18,6 +18,7 @@ import type {
 import { formatMillimetres } from "@/domain/geometry/millimetres"
 import { fixtureCompatible } from "@/domain/fixtures/compatibility"
 import { kitForSetup } from "../fixtures/catalog"
+import { ToolRackSchema } from "../fixtures/tool-rack"
 import { defaultPlateCoordinates } from "./placement"
 import type { WorkAreaXY } from "./placement"
 import {
@@ -88,6 +89,7 @@ export const PlateSetupSchema = z
     fixtures: z.array(FixtureInstanceSchema).max(FIXTURE_LIMIT),
     /** The machine profile this plate is set up for (fixtures and anchors). */
     deviceId: EntityIdSchema.nullable(),
+    toolRack: ToolRackSchema.nullable().optional(),
     anchors: StoredAnchorSetupSchema.nullable(),
     /**
      * The bed setup of its device's profile it is set up on (`BedSetup`), whose anchors its

@@ -31,6 +31,19 @@ export interface TcpConnector {
   ) => TcpConnection
 }
 
+/** An exclusive serial connection, held open for its session. */
+export interface SerialConnector {
+  open: (
+    path: string,
+    baudRate: number,
+    events: {
+      open: () => void
+      data: (bytes: Uint8Array) => void
+      closed: (error: string | null) => void
+    }
+  ) => TcpConnection
+}
+
 export interface DatagramListener {
   /** Listens passively; returns a function that stops listening. */
   listen: (
@@ -76,6 +89,7 @@ export interface ProgramPreparer {
 export type MachinePorts = {
   readonly clock: Clock
   readonly tcp: TcpConnector
+  readonly serial?: SerialConnector
   readonly udp: DatagramListener
   readonly camera: CameraConnector
   readonly md5: (bytes: Uint8Array) => string

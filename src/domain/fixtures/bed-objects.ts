@@ -1021,13 +1021,20 @@ export function recognitionPicture(
     // Red minus blue separates cool metal from the warm bed on this camera.
     // Only trust a separation above colour noise. This is not a material ID.
     const separation = bedTone === null ? 0 : tone - bedTone
+    // A strong colour difference can persist even across a shadow.
+    const distinctive = Math.abs(separation) >= 20
+    const brightness = distinctive ? 0.55 : 0.78
     for (const cell of samples) {
       if (Math.abs(separation) < 5) {
         if (levels[cell] >= typical * relativeBrightness) supported[cell] = 1
         continue
       }
       const agreement = (tones[cell] - tone) / separation
-      if (agreement >= -0.5 && agreement <= 1 && levels[cell] >= typical * 0.78)
+      if (
+        agreement >= (distinctive ? -0.65 : -0.5) &&
+        agreement <= 1 &&
+        levels[cell] >= typical * brightness
+      )
         supported[cell] = 1
     }
   }

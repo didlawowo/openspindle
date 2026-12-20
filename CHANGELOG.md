@@ -4,6 +4,12 @@ Every notable change to OpenSpindle, newest first. The project follows
 [semantic versioning](https://semver.org/) and
 [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [0.13.0] — 2026-12-20
+
+### Features
+
+- *(prepare)* Bed photos outline possible slotted clamps and their axes (#108)
+
 ## [0.12.0] — 2026-12-20
 
 ### Features

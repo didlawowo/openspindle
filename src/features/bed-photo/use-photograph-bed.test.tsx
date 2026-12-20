@@ -134,10 +134,19 @@ describe("photographing the simulator's bed", () => {
       )
       expect(result.current.photograph.reason).toBeNull()
       act(() => result.current.photograph.run())
-      await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1), {
-        timeout: 10000,
-      })
+      // Finish the wait as soon as the operation reports either outcome: a
+      // broken capture should fail its assertions, not waste the mutation budget.
+      await waitFor(
+        () => {
+          expect(
+            vi.mocked(toast.success).mock.calls.length +
+              vi.mocked(toast.error).mock.calls.length
+          ).toBeGreaterThan(0)
+        },
+        { timeout: 10000 }
+      )
       expect(toast.error).not.toHaveBeenCalled()
+      expect(toast.success).toHaveBeenCalledTimes(1)
       expect(machine.watchCamera).not.toHaveBeenCalled()
       expect(result.current.photograph.shooting).toBe(false)
       expect(result.current.picture.picture?.pixels.length).toBeGreaterThan(0)

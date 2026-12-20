@@ -45,6 +45,7 @@ test("adds, edits and removes a cut; an invalid draft is not committed", async (
   expect(screen.queryByRole("button", { name: "Remove cut-out" })).toBeNull()
   fireEvent.change(width, { target: { value: "" } })
   expect(width).toHaveValue(null)
+  expect(width).toHaveAttribute("value", "")
   fireEvent.change(field("X from stock corner (mm)"), {
     target: { value: "30" },
   })
@@ -81,6 +82,7 @@ test("adds, edits and removes a cut; an invalid draft is not committed", async (
       cutouts: [{ x: 30, y: 20, width: 100, depth: 80 }],
     })
   )
+  expect(screen.getByLabelText("Width (mm)")).toHaveValue(100)
   fireEvent.click(screen.getByRole("button", { name: "Remove cut-out" }))
   expect(changed).toHaveBeenLastCalledWith(original)
 })
@@ -125,4 +127,31 @@ test("a disabled editor cannot start a cut", () => {
     <CutoutFields stock={original} disabled onChange={vi.fn()} />
   )
   expect(screen.getByText("Add cut-out")).toBeDisabled()
+})
+
+test("a replacement cut discards the previous cut's invalid draft", async () => {
+  const cut = { x: 30, y: 20, width: 120, depth: 80 }
+  function Editor() {
+    const [saved, setSaved] = useState(cut)
+    return (
+      <>
+        <CutoutFields
+          stock={{ ...original, cutouts: [saved] }}
+          onChange={vi.fn()}
+        />
+        <button onClick={() => setSaved({ ...cut, width: 60 })}>
+          Restore cut
+        </button>
+      </>
+    )
+  }
+  renderWithProviders(<Editor />)
+  fireEvent.change(screen.getByLabelText("Width (mm)"), {
+    target: { value: "121" },
+  })
+  fireEvent.click(screen.getByText("Save cut-out"))
+  await screen.findByRole("alert")
+  fireEvent.click(screen.getByText("Restore cut"))
+  expect(screen.queryByRole("alert")).toBeNull()
+  expect(screen.getByLabelText("Width (mm)")).toHaveValue(60)
 })

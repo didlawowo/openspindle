@@ -1,3 +1,5 @@
+import { clampFootprints } from "./clamp-matching"
+import type { ClampMatch } from "./clamp-matching"
 import { bedToPhoto, mapPoint } from "./bed-photo"
 import type {
   BedArea,
@@ -952,7 +954,8 @@ function withoutHoles(
 export function recognitionPicture(
   picture: BedPicture,
   objects: readonly BedObject[],
-  cellSize: number
+  cellSize: number,
+  clamps: readonly ClampMatch[] = []
 ): BedPicture {
   const { columns, rows, pixels } = picture
   const grid = { columns, rows }
@@ -980,6 +983,7 @@ export function recognitionPicture(
   // Appearance thresholds for this preview only, never machining tolerances.
   const relativeBrightness = 0.94
   const patchRadius = 7 / cellSize
+  const footprints = clampFootprints(picture, clamps, cellSize)
   const supported = new Uint8Array(levels.length)
   const claims = new Uint8Array(levels.length)
   for (const { kind, cells } of objects) {
@@ -1000,7 +1004,7 @@ export function recognitionPicture(
     if (kind === "fixture") for (const cell of cells) supported[cell] = 0
   }
   for (let cell = 0; cell < claims.length; cell++)
-    if (claims[cell] > 1) supported[cell] = 0
+    if (footprints[cell] || claims[cell] > 1) supported[cell] = 0
   const interior = eroded(
     opened(supported, grid, patchRadius),
     grid,
@@ -1011,5 +1015,9 @@ export function recognitionPicture(
   }
   for (const { kind, cells } of objects)
     if (kind === "fixture") for (const cell of cells) tint(cell, fixture)
+  for (let cell = 0; cell < footprints.length; cell++) {
+    if (footprints[cell] === 1) tint(cell, fixture)
+    if (footprints[cell] === 2) output.set([132, 0, 62], cell * 4)
+  }
   return { ...picture, pixels: output }
 }

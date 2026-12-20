@@ -23,6 +23,7 @@ import type {
 } from "@/domain/fixtures/bed-objects"
 import type { BedArea, BedPhoto, BedPicture } from "@/domain/fixtures/bed-photo"
 import type { FixtureKit } from "@/domain/fixtures/fixture-kit"
+import { clampMatches } from "@/domain/fixtures/clamp-matching"
 import { kitForPlate } from "@/domain/fixtures/catalog"
 import type { Point3 } from "@/domain/primitives"
 import { isSimulator, machineId } from "@/machine/contract"
@@ -186,17 +187,15 @@ export function usePhotographBed() {
         )
         // Detection cells are on the bed plane, even when the ordinary photo
         // is projected onto a raised stock surface.
-        if (objects.length)
-          recognition = recognitionPicture(
-            {
-              area,
-              columns: mosaic.columns,
-              rows: mosaic.rows,
-              pixels: mosaicPixels(mosaic, pictures),
-            },
-            objects,
-            CELL
-          )
+        const plane = {
+          area,
+          columns: mosaic.columns,
+          rows: mosaic.rows,
+          pixels: mosaicPixels(mosaic, pictures),
+        }
+        const clamps = clampMatches(plane, kit, CELL)
+        if (objects.length || clamps.length)
+          recognition = recognitionPicture(plane, objects, CELL, clamps)
       } catch (error) {
         log.error("Finding what lies on the bed failed", error)
       }

@@ -62,6 +62,9 @@ export class MakeraZ1 extends FixtureKit {
   readonly workArea: Point3 = [200, 200, 100]
   readonly workAreaOrigin = [-12, -12] as const
   readonly bed = new Z1Bed()
+  override readonly clampHoles = this.bed.mountPoints
+    .filter(({ id }) => id.startsWith("m5-"))
+    .map(({ position }) => position)
   readonly toolRack = Z1_TOOL_RACK
   /**
    * The firmware selects a Z touch probe, such as Makera's wired Probe 2.0, as T0 and the 3D

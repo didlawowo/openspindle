@@ -4,7 +4,7 @@ From the repository root with dependencies installed, `node tools/z1-simulator/s
 
 ## Reading the report
 
-Choose a scene in **Scène**. The report opens on its last event. **Lecture** replays from the beginning, **Pause** stops playback and the slider, step buttons and event list seek through the recording. Drag to orbit, scroll to zoom, or use **Dessus** for a top view. **Masquer le trajet** hides previous moves. The summary describes the complete recording.
+Choose a scene in **Scène**. The report opens on its last event. **Lecture** replays from the beginning, **Pause** stops playback and the slider, step buttons and event list seek through the recording. Drag to orbit, scroll to zoom, or use **Dessus** for a top view. Near vertical, only the ball is drawn so the holder cannot hide the contact. This does not change clearance checks. **Masquer le trajet** hides previous moves. The summary describes the complete recording.
 
 - The solids are the reference scene. The planner sees only the initial hypotheses, clearance envelopes and sensor replies.
 - The white ring follows the ball centre or the refused target. Yellow marks the expected surface, green marks contact estimates corrected for the ball radius, and red marks refused targets. Positions are in bed millimetres, Z up.

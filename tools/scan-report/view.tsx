@@ -158,13 +158,13 @@ function Replay({ record }: { record: Recording }) {
             )}
             {contacts.length > 0 && (
               <p className="font-numeric">
-                Écart maximal à la paroi de référence ·{" "}
+                Erreur maximale aux points mesurés ·{" "}
                 {mm(Math.max(...errors.map((v) => v ?? 0)))} mm
               </p>
             )}
             {gap > 0.01 && peak >= 0 && (
               <Button variant="outline" onClick={() => seek(peak)}>
-                Voir l’écart de {mm(gap)} mm
+                Écart à la droite · {mm(gap)} mm
               </Button>
             )}
             {!profile && (

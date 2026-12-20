@@ -23,8 +23,11 @@ function setup(host: HTMLDivElement, record: Recording) {
   controls.maxPolarAngle = Math.PI / 2
   controls.minZoom = 0.45
   controls.maxZoom = 16
+  const assembly = new T.Group()
   const markers: T.Object3D[] = []
   const draw = () => {
+    // Looking down the spindle would hide the entire feature being touched.
+    assembly.visible = controls.getPolarAngle() > 0.18
     for (const marker of markers)
       if (marker.visible) marker.quaternion.copy(camera.quaternion)
     renderer.render(scene, camera)
@@ -91,8 +94,9 @@ function setup(host: HTMLDivElement, record: Recording) {
   const probe = new T.Group()
   scene.add(probe)
   if (record.profile) {
+    probe.add(assembly)
     for (const part of Object.values(record.profile.parts))
-      block(probe, part, 0xc0cdd4)
+      block(assembly, part, 0xc0cdd4)
     probe.add(
       new T.Mesh(
         new T.SphereGeometry(record.profile.radius),

@@ -35,7 +35,7 @@ const distance = (axis: "X" | "Y"): ParameterSpec => ({
   label: `Distance ${axis}`,
   axis,
   unit: "mm",
-  default: 20,
+  default: 25,
   min: 2,
   max: 100,
   step: 1,

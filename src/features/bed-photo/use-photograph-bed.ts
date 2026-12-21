@@ -8,6 +8,7 @@ import {
   bedMosaic,
   jogToward,
   mosaicPixels,
+  recognitionPixels,
   shootingOrder,
   stockSurface,
 } from "@/domain/fixtures/bed-photo"
@@ -177,6 +178,8 @@ export function usePhotographBed() {
       // The photo is worth keeping even when nothing can be told from it.
       let objects: readonly BedObject[] = []
       let recognition: BedPicture | null = null
+      const surface = stockSurface(plate.setup.stock, plate.setup.stockAnchor)
+      const pixels = mosaicPixels(mosaic, pictures, surface)
       try {
         objects = bedObjects(
           frames.camera,
@@ -191,11 +194,16 @@ export function usePhotographBed() {
           area,
           columns: mosaic.columns,
           rows: mosaic.rows,
-          pixels: mosaicPixels(mosaic, pictures),
+          pixels: surface ? mosaicPixels(mosaic, pictures) : pixels,
         }
         const clamps = clampMatches(plane, kit, CELL)
         if (objects.length || clamps.length)
-          recognition = recognitionPicture(plane, objects, CELL, clamps)
+          recognition = recognitionPicture(
+            { ...plane, pixels: recognitionPixels(mosaic, pictures) },
+            objects,
+            CELL,
+            clamps
+          )
       } catch (error) {
         log.error("Finding what lies on the bed failed", error)
       }
@@ -204,11 +212,7 @@ export function usePhotographBed() {
           area,
           columns: mosaic.columns,
           rows: mosaic.rows,
-          pixels: mosaicPixels(
-            mosaic,
-            pictures,
-            stockSurface(plate.setup.stock, plate.setup.stockAnchor)
-          ),
+          pixels,
         },
         {
           deviceId: plate.setup.deviceId,

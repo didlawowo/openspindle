@@ -14,6 +14,56 @@ export type ClampMatch = {
   aligned: boolean
 }
 
+/** When one rail is cropped, check the opposite edge along the slot and
+ * across both short ends. A single bright strip could just be the bed rim. */
+function croppedSimilarity(
+  sample: (along: number, across: number) => number,
+  { width, slot, length }: ClampMatch,
+  sign: number,
+  rail: number
+) {
+  let edge = 0
+  let supported = 0
+  let contrast = 0
+  for (let i = -6; i <= 6; i++) {
+    const u = (i * slot) / 12
+    const centre = sample(u, 0)
+    const inner = sample(u, -sign * rail)
+    if (centre < 0 || inner < 0) continue
+    const beyond = sample(u, -sign * width * 0.62)
+    if (beyond === -1 || (beyond >= 0 && Math.abs(beyond - inner) > 24)) edge++
+    const gap = inner - centre
+    if (gap > 12) supported++
+    contrast += Math.max(0, Math.min(1, gap / 50))
+  }
+  if (edge < 7 || supported < 6) return 0
+  let weakest = 1
+  let capsVisible = 0
+  for (const direction of [-1, 1]) {
+    let strength = 0
+    const inside = sample(direction * length * 0.42, -sign * 0.36 * width)
+    const outside = sample(direction * length * 0.42, -sign * 0.7 * width)
+    if (
+      inside < 0 ||
+      outside === -2 ||
+      (outside >= 0 && Math.abs(inside - outside) < 15)
+    )
+      return 0
+    const cap = sample(direction * length * 0.46, 0)
+    const innerSlot = sample(direction * slot * 0.38, 0)
+    if (innerSlot >= 0 && cap - innerSlot > 12) capsVisible++
+    for (const depth of [0, 0.12, 0.25, 0.38]) {
+      const v = -sign * width * depth
+      const a = sample(direction * length * 0.47, v)
+      const b = sample(direction * length * 0.56, v)
+      if (a >= 0 && b >= 0) strength += Math.min(1, Math.abs(a - b) / 45)
+    }
+    weakest = Math.min(weakest, strength / 4)
+  }
+  if (!capsVisible || weakest < 0.5) return 0
+  return (contrast + edge) / 52 + weakest * 0.4
+}
+
 /** Compare a centred slot and its two rails at regular stations. A screw, damage or
  * reflection may obscure part of the slot, so each station has a bounded vote. */
 function similarity(
@@ -29,6 +79,14 @@ function similarity(
     const row = Math.round(y + u * sin + v * cos)
     if (col < 0 || row < 0 || col >= columns || row >= rows) return -2
     return light[row * columns + col]
+  }
+  for (const sign of [-1, 1]) {
+    if (
+      sample(0, sign * rail) === -2 &&
+      sample(slot / 2, sign * rail) === -2 &&
+      sample(-slot / 2, sign * rail) === -2
+    )
+      return croppedSimilarity(sample, match, sign, rail)
   }
   // Thirteen samples include both rounded ends. At least five must see both
   // rails, and two near the middle must see the slot.

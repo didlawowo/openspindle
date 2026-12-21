@@ -1,4 +1,5 @@
 /** Shared by Electron main and the local stdio server. No renderer import. */
+import { calibrate, calibrationDigest } from "./scan-calibration.ts"
 import { randomUUID } from "node:crypto"
 import {
   lstatSync,
@@ -71,10 +72,10 @@ export function readStatus() {
 }
 export function requestReview(
   token: string,
-  mode: "corner" | "contour" | "photo" = "corner"
+  mode: "corner" | "contour" | "photo" | "scan" = "corner"
 ) {
   const status = readStatus()
-  const contour = mode === "contour"
+  const contour = mode === "contour" || mode === "scan"
   if (mode === "photo" && !status.photoAvailable)
     throw Error("Camera not available")
   if (mode === "corner" && status.simulator) throw Error("Camera review only")
@@ -94,7 +95,10 @@ export function requestReview(
       Date.now() - status.camera.at >= REVIEW_MS)
   )
     throw Error("No fresh camera survey")
+  const calibration =
+    mode === "scan" ? calibrate(read("calibration.json"), status) : undefined
   const proposal = Proposal.parse({
+    ...(calibration ? { calibration } : {}),
     id: randomUUID(),
     token,
     at: Date.now(),
@@ -111,11 +115,28 @@ export function requestReview(
 export function syncReview(status: ProbeStatus) {
   if (!process.env.OPENSPINDLE_PROBE_DIR)
     return { enabled: false, proposal: null }
+  if (status.checking) {
+    const digest = calibrationDigest(read("calibration.json"))
+    if (
+      digest !== status.checking.digest ||
+      Date.now() >= status.checking.expires
+    )
+      throw Error("Calibration changed or expired")
+  }
   publish("status.json", status)
   const token = status.offer?.token ?? status.photoToken
   if (token) {
     try {
       const proposal = Proposal.parse(read(token + ".request"))
+      if (proposal.calibration) {
+        const actual = calibrate(read("calibration.json"), status)
+        if (
+          !proposal.contour ||
+          proposal.photo ||
+          JSON.stringify(actual) !== JSON.stringify(proposal.calibration)
+        )
+          throw Error("Invalid calibrated proposal")
+      }
       const age = Date.now() - proposal.at
       if (
         proposal.token === token &&

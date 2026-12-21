@@ -118,19 +118,21 @@ export function cameraSurvey(
       [Math.max(px, lx), Math.max(py, ys)]
     )
   }
+  let edgeError: [number, number] = [Infinity, Infinity]
   const matches = objects.filter((o) => {
     if (o.kind !== "stock" || !o.cells.length) return false
     const r = objectRectangle(camera, photos, view, o, height)
     const a = (r.angle * Math.PI) / 180
     const w = Math.abs(Math.cos(a)) * r.length + Math.abs(Math.sin(a)) * r.width
     const d = Math.abs(Math.sin(a)) * r.length + Math.abs(Math.cos(a)) * r.width
-    return (
+    const ex = Math.abs(r.centre[0] - x - width / 2) + Math.abs(w - width) / 2
+    const ey = Math.abs(r.centre[1] - y - depth / 2) + Math.abs(d - depth) / 2
+    const aligned =
       Math.min(Math.abs(r.angle), 90 - Math.abs(r.angle)) <= 2 &&
-      Math.abs(r.centre[0] - x - width / 2) + Math.abs(w - width) / 2 <=
-        tolerance &&
-      Math.abs(r.centre[1] - y - depth / 2) + Math.abs(d - depth) / 2 <=
-        tolerance
-    )
+      ex <= tolerance &&
+      ey <= tolerance
+    if (aligned) edgeError = [ex, ey]
+    return aligned
   })
   if (matches.length !== 1 || !capture.discovery) return null
   const candidateIndex = objects
@@ -252,6 +254,7 @@ export function cameraSurvey(
     compiled,
     report: {
       at: capture.at,
+      edgeError,
       stocks: objects.filter((o) => o.kind === "stock").length,
       obstacles:
         objects.filter((o) => o.kind === "fixture").length + clamps.length,

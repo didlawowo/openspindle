@@ -87,19 +87,26 @@ function JobPanel({
     reason: checklist.blocker ?? review.reason,
     pending: runJob.pending,
     run: () => {
-      if (!subject || !checklist.ready) return
-      const ticket = review.consume()
-      if (review.requested && !ticket) return
-      retireCapture()
-      runJob.start(
-        subject.plate,
-        subject.compiled,
-        library,
-        keepable && keep ? firstTool : null,
-        ticket ?? undefined,
-        review.discovery()
-      )
+      if (review.verify) {
+        void review.verify().then((ok) => {
+          if (ok) start()
+        })
+      } else start()
     },
+  }
+  function start() {
+    if (!subject || !checklist.ready) return
+    const ticket = review.consume()
+    if (review.requested && !ticket) return
+    retireCapture()
+    runJob.start(
+      subject.plate,
+      subject.compiled,
+      library,
+      keepable && keep ? firstTool : null,
+      ticket ?? undefined,
+      review.discovery()
+    )
   }
   return (
     <aside

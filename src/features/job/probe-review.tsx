@@ -154,6 +154,7 @@ export function useProbeReview(
       at: Date.now(),
       state,
       reason,
+      checking: pending?.calibration,
       photoAvailable: canPhotograph(),
       ...(!pending && canPhotograph() && state === "blocked"
         ? { photoToken: token }
@@ -211,6 +212,7 @@ export function useProbeReview(
         }
       } catch {
         if (closed) return
+        if (current.current.checking) rotate((n) => n + 1)
         setFailed(true)
         confirm(null)
         setSignal(null)
@@ -228,6 +230,7 @@ export function useProbeReview(
     if (
       !proposal ||
       proposal.photo ||
+      (proposal.calibration && Date.now() >= proposal.calibration.expires) ||
       !eligible() ||
       failed ||
       confirmed !== proposal.id ||
@@ -250,7 +253,33 @@ export function useProbeReview(
     consumed.current = proposal.id
     setPending(null)
     rotate((n) => n + 1)
-    return { id: proposal.id, connection, frame, contour: proposal.contour }
+    return {
+      id: proposal.id,
+      connection,
+      frame,
+      contour: proposal.contour,
+      calibration: proposal.calibration,
+    }
+  }
+  const latest = useRef<ProbeProposal | null>(null)
+  useEffect(() => {
+    latest.current = ready() ? proposal : null
+    return () => {
+      latest.current = null
+    }
+  })
+  async function verify() {
+    if (!proposal?.calibration || !ready()) return false
+    const status = current.current
+    if (status.checking?.digest !== proposal.calibration.digest) return false
+    try {
+      const reply = await host.probe.sync({ ...status, at: Date.now() })
+      return reply.enabled && latest.current === proposal && ready()
+    } catch {
+      rotate((n) => n + 1)
+      setFailed(true)
+      return false
+    }
   }
   function inspect() {
     if (!proposal || !eligible()) return
@@ -259,6 +288,7 @@ export function useProbeReview(
     read.mutate(undefined, {
       onSuccess: (value) => {
         if (value.probe !== false) {
+          if (proposal.calibration) rotate((n) => n + 1)
           toast.error(t("supervision.triggered"))
           return
         }
@@ -315,6 +345,13 @@ export function useProbeReview(
           <>
             {pending.contour && <p role="alert">{t("supervision.contour")}</p>}
             <p>{t("supervision.warning")}</p>
+            {pending.calibration && (
+              <p className="font-numeric">
+                ØX {pending.calibration.x.diameter.toFixed(3)} mm · ØY{" "}
+                {pending.calibration.y.diameter.toFixed(3)} mm ·{" "}
+                {pending.calibration.orientation}°
+              </p>
+            )
             {proposal && plan ? (
               <>
                 {(pending.contour ? survey?.report.plans : [plan])?.map(
@@ -422,6 +459,7 @@ export function useProbeReview(
         : undefined,
     panel: exportPanel ?? panel,
     requested: !!pending,
+    verify: pending?.calibration ? verify : null,
     consume,
     reason: pending && !ready() ? t("supervision.blocked") : null,
     failed,

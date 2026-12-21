@@ -1,4 +1,7 @@
-import type { BedDiscovery } from "@/platform/contract/probe-review"
+import type {
+  BedDiscovery,
+  ProbeProposal,
+} from "@/platform/contract/probe-review"
 import { Store, useSelector } from "@tanstack/react-store"
 import { pinPlan } from "@/app/job/plan-store"
 import type { CompiledPlate } from "@/domain/compile/compile"
@@ -19,6 +22,7 @@ export type JobSession = {
     connection: string
     frame: string
     contour?: boolean
+    calibration?: ProbeProposal["calibration"]
   }
   readonly discovery?: BedDiscovery
   readonly surveySource?: "controller" | "simulator" | "unknown"

@@ -37,6 +37,30 @@ function reply(value: object, error = false) {
   }
 }
 server.registerTool(
+  "scan_bed",
+  {
+    description:
+      "One virtual scan. The workshop uses its simulated camera and paired contacts. Other scenes use the simulation raster. Never connects to hardware.",
+    inputSchema: z.strictObject({}),
+  },
+  () => {
+    const scan = () => {
+      if (scene === "workshop") return sim.capture(Discovery.parse(workshop))
+      const grid = { left: 10, front: 10, pitch: 5, columns: 32, rows: 32 }
+      const result = sim.scan(grid)
+      return { ...result.summary, glb: result.glb, samples: result.samples }
+    }
+    const { glb, samples, ...result } = scan()
+    const dir = mkdtempSync(join(tmpdir(), "openspindle-bed-"))
+    const path = glb ? join(dir, "bed.glb") : null
+    if (glb && path) writeFileSync(path, glb, { flag: "wx", mode: 0o600 })
+    return reply(
+      { ...result, path, observations: samples.length },
+      result.status === "stopped"
+    )
+  }
+)
+server.registerTool(
   "probe_status",
   {
     description:

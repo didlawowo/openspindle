@@ -1,3 +1,4 @@
+import { scanBed } from "./scan-bed.ts"
 import { preview } from "./exploration.ts"
 import { detectGrid } from "./grid.ts"
 /** Separate entry point. The only write toward Job is an opaque request ID. */
@@ -40,6 +41,26 @@ function answer(fn: () => object, message: string) {
     }
   }
 }
+server.registerTool(
+  "scan_bed",
+  {
+    description:
+      "Request one calibrated exterior scan of the selected rectangular blank after a local bed photo. Requires local signal check, review and Run. Four native corner cycles reset work XYZ four times. Supply an existing id to read only. Never retry a missing receipt or switch to another cycle.",
+    inputSchema: z.strictObject({
+      id: z.uuid().optional(),
+      waitSeconds: z.int().min(0).max(600).default(20),
+    }),
+  },
+  async ({ id, waitSeconds }, { signal }) => {
+    try {
+      const result = await scanBed(id, waitSeconds, signal)
+      return answer(() => result, "Invalid scan response")
+    } catch {
+      const text = "Inspect Job and local calibration. Do not retry."
+      return { isError: true, content: [{ type: "text" as const, text }] }
+    }
+  }
+)
 server.registerTool(
   "probe_status",
   {

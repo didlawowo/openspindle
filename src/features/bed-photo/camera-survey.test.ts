@@ -1,3 +1,4 @@
+import { calibrate } from "../../../electron/main/scan-calibration"
 import workshop from "../../../tools/z1-simulator/scan/workshop-camera.json"
 import { validateGlb } from "@/formats/models/glb"
 import { session as scanSession } from "../../../tools/z1-simulator/scan/session"
@@ -156,6 +157,37 @@ test("Three simulated views, four compiled outside corners, 24 firmware contacts
     { min: [x + 20.4, y + 29.8], max: [x + 169.8, y + 130.1] },
     probe3dMachineZ(5.2, -67.17)
   )
+  const token = crypto.randomUUID()
+  const marks = [
+    [0, 0],
+    [180, 0],
+    [0, 160],
+    [180, 160],
+    [90, 80],
+  ].map((bed) => ({ bed, image: bed }))
+  const calibration = calibrate(
+    {
+      token,
+      source: "simulator",
+      checkedAt: capture.at,
+      orientation: 0,
+      probeInspected: true,
+      signalTransitionChecked: true,
+      ring: 20,
+      spans: Array(3).fill([18.02, 17.98]),
+      marks,
+    },
+    {
+      at: capture.at,
+      simulator: true,
+      state: "reviewable",
+      reason: "",
+      motionAuthorized: false,
+      camera: survey.report,
+      offer: { ...survey.report.plans[0], token },
+      discovery: { ...capture.discovery!, at: capture.at, origin: [x, y] },
+    }
+  )
   const runId = crypto.randomUUID()
   const session = {
     ...survey,
@@ -187,6 +219,13 @@ test("Three simulated views, four compiled outside corners, 24 firmware contacts
   expect(
     envelope([result]).extras.size.map((n) => Math.round(n * 100) / 100)
   ).toEqual([149.4, 100.3, 5.2])
+  const supervised = { ...session.supervised, calibration }
+  const calibrated = { ...view, session: { ...view.session!, supervised } }
+  const corrected = Receipt.parse(receipt(calibrated, recorded, connection))
+  expect(corrected.points).toEqual(result.points)
+  expect(
+    envelope([corrected]).extras.size.map((n) => Math.round(n * 100) / 100)
+  ).toEqual([149.42, 100.28, 5.2])
   expect(() =>
     envelope([Receipt.parse(receipt(view, recorded, null))])
   ).toThrow()

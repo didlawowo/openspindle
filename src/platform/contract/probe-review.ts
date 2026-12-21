@@ -21,6 +21,7 @@ export const Offer = z.strictObject({
 })
 export const CameraReport = z.strictObject({
   at: z.number(),
+  edgeError: xy.optional(),
   stocks: z.int().positive(),
   obstacles: z.int().nonnegative(),
   plans: z.array(Offer.omit({ token: true })).length(4),
@@ -45,10 +46,23 @@ export const Discovery = z
   })
   .refine((d) => d.blanks.reduce((n, b) => n + b.openings.length, 0) <= 64)
 export type BedDiscovery = z.infer<typeof Discovery>
+const axis = z.strictObject({
+  offset: z.number(),
+  residual: z.number().nonnegative(),
+  diameter: z.number().positive(),
+})
+const calibration = z.strictObject({
+  digest: z.string().length(64),
+  expires: z.number(),
+  orientation: z.number(),
+  x: axis,
+  y: axis,
+})
 export const Status = z.strictObject({
   at: z.number(),
   state: z.enum(["offline", "blocked", "reviewable", "running", "ended"]),
   offer: Offer.nullable(),
+  checking: calibration.optional(),
   camera: CameraReport.optional(),
   simulator: z.literal(true).optional(),
   photoToken: z.uuid().optional(),
@@ -58,6 +72,7 @@ export const Status = z.strictObject({
   motionAuthorized: z.literal(false),
 })
 export const Proposal = z.strictObject({
+  calibration: calibration.optional(),
   contour: z.literal(true).optional(),
   photo: z.literal(true).optional(),
   token: z.uuid(),
@@ -65,6 +80,7 @@ export const Proposal = z.strictObject({
   at: z.number(),
 })
 const Single = z.strictObject({
+  calibration: calibration.optional(),
   id: z.uuid(),
   run: z.uuid(),
   source: z.enum(["controller", "simulator"]),

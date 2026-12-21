@@ -74,8 +74,17 @@ export function receipt(
       measured.origin[0],
       measured.origin[1],
     ])
+    // Only the reported position uses the measured effective diameters.
+    // The controller origin and the raw contact pairs remain untouched.
+    const calibration = review.calibration
+    const diameter = group.routine.diameter
+    const dx = ((calibration?.x.diameter ?? diameter) - diameter) / 2
+    const dy = ((calibration?.y.diameter ?? diameter) - diameter) / 2
     record.measured = {
-      xy: [x, y],
+      xy: [
+        x + (record.corner.includes("left") ? dx : -dx),
+        y + (record.corner.includes("front") ? dy : -dy),
+      ],
       height: height.height,
       support: stockAnchor[2],
       sensor,
@@ -90,6 +99,7 @@ export function receipt(
     plate: plate.id,
     connection: review.connection,
     frame: review.frame,
+    calibration: review.calibration,
     outcome: view.outcome,
     ...records[0],
     ...(review.contour ? { contour: records } : {}),

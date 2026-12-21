@@ -5,6 +5,7 @@
     "src/**/*.tsx",
     "packages/*/src/**/*.ts",
     "tools/vite/**/*.ts",
+    "tools/scan-report/*.tsx",
     "tools/packaging/**/*.ts",
     "eslint.config.js",
     "vite.config.ts",

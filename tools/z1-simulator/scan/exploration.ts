@@ -25,13 +25,19 @@ function project(d: BedDiscovery, b: Image, z: number): Rect {
   ]
   return { min: edge(b.min, 0), max: edge(b.max, 1) }
 }
-function bounds(d: BedDiscovery, b: Image, inside: boolean): Rect {
-  const high = project(d, b, ceiling)
+function bounds(
+  d: BedDiscovery,
+  b: Image,
+  inside: boolean,
+  range: XY = [0, ceiling]
+): Rect {
+  const high = project(d, b, range[1])
+  const low = project(d, b, range[0])
   const lo = inside ? Math.max : Math.min
   const hi = inside ? Math.min : Math.max
   return {
-    min: [lo(b.min[0], high.min[0]), lo(b.min[1], high.min[1])],
-    max: [hi(b.max[0], high.max[0]), hi(b.max[1], high.max[1])],
+    min: [lo(low.min[0], high.min[0]), lo(low.min[1], high.min[1])],
+    max: [hi(low.max[0], high.max[0]), hi(low.max[1], high.max[1])],
   }
 }
 
@@ -95,11 +101,21 @@ export function preview(d: BedDiscovery) {
   function choose(b: Blank, index: number) {
     const points: XY[] = []
     if (b.clipped) return { id: b.id, points, reason: "clipped" }
-    const target = bounds(d, b, true)
+    // Only the candidate and its own cutouts share this height estimate.
+    // Neighbours retain the full virtual uncertainty interval.
+    const range: XY = b.opticalZ
+      ? [Math.max(0, b.opticalZ[0]), Math.min(ceiling, b.opticalZ[1])]
+      : [0, ceiling]
+    if (
+      !(range[1] > range[0]) ||
+      (b.opticalZ && b.opticalZ[1] - b.opticalZ[0] < 3)
+    )
+      return { id: b.id, points, reason: "invalid optical interval" }
+    const target = bounds(d, b, true, range)
     const avoid = regions
       .filter((_, k) => k !== index)
       .concat(
-        b.openings.map((o) => bounds(d, o, false)),
+        b.openings.map((o) => bounds(d, o, false, range)),
         d.obstacles
       )
     let from = pose
@@ -139,7 +155,7 @@ export function preview(d: BedDiscovery) {
       from = [...best, profile.start[2]]
     }
     pose = from
-    return { id: b.id, points, reason: null }
+    return { id: b.id, points, range, reason: null }
   }
   return {
     virtualHeightLimit: ceiling,
@@ -185,11 +201,15 @@ export function explore(
     const a = touch(c.points[0])
     if (a.kind !== "contact") return stop(a.reason)
     if (!(a.height > 0 && a.height <= ceiling)) return stop("Unexpected top")
+    if (!c.range || a.height < c.range[0] || a.height > c.range[1])
+      return stop("Optical height mismatch")
     const b = touch(c.points[1])
     if (b.kind !== "contact") return stop(b.reason)
     if (!(
       b.height > 0 &&
       b.height <= ceiling &&
+      b.height >= c.range[0] &&
+      b.height <= c.range[1] &&
       Math.abs(a.height - b.height) <= 0.05
     ))
       return stop("Inconsistent top")
@@ -200,11 +220,19 @@ export function explore(
     const outer = project(d, blank, m.height)
     for (const [i, o] of blank.openings.entries()) {
       const r = project(d, o, m.height)
-      const p: XY = [(r.min[0] + r.max[0]) / 2, (r.min[1] + r.max[1]) / 2]
+      const midpoint: XY = [
+        (r.min[0] + r.max[0]) / 2,
+        (r.min[1] + r.max[1]) / 2,
+      ]
       const unknown: Depth = { opening: i + 1, kind: "unresolved", depth: null }
       m.features.push(unknown)
-      if (
-        !valid(r) ||
+      if (!valid(r)) continue
+      const axis = r.max[0] - r.min[0] >= r.max[1] - r.min[1] ? 0 : 1
+      const a: XY = [...midpoint],
+        b: XY = [...midpoint]
+      a[axis] -= 3
+      b[axis] += 3
+      const blocked = (p: XY) =>
         inner(p, r) <= margin ||
         inner(p, outer) <= margin ||
         p.some((v) => v < field.min || v > field.max) ||
@@ -215,17 +243,35 @@ export function explore(
         blank.openings.some(
           (other) =>
             other !== o && inner(p, project(d, other, m.height)) >= -margin
-        ) ||
-        !clear(from, p)
+        )
+      // Check both sweeps before the first descent. A single low reading
+      // is insufficient to classify a pocket or a through opening.
+      if (
+        blocked(a) ||
+        blocked(b) ||
+        !clear(from, a) ||
+        !clear([...a, profile.start[2]], b)
       )
         continue
-      const hit = touch(p)
-      if (hit.kind !== "contact") return stop(hit.reason)
-      if (!(hit.height >= 0 && hit.height <= m.height + 0.05))
+      const first = touch(a)
+      if (first.kind !== "contact") return stop(first.reason)
+      if (!(first.height >= 0 && first.height <= m.height + 0.05))
         return stop("Unexpected interior height")
-      if (m.height - hit.height <= 0.05) continue
-      unknown.depth = m.height - hit.height
-      unknown.kind = hit.height === 0 ? "through" : "blind"
+      const hit = touch(b)
+      if (hit.kind !== "contact") return stop(hit.reason)
+      if (
+        !(
+          hit.height >= 0 &&
+          hit.height <= m.height + 0.05 &&
+          Math.abs(first.height - hit.height) <= 0.05
+        ) ||
+        (first.height === 0) !== (hit.height === 0)
+      )
+        return stop("Inconsistent floor")
+      const floor = (first.height + hit.height) / 2
+      if (m.height - floor <= 0.05) continue
+      unknown.depth = m.height - floor
+      unknown.kind = floor === 0 ? "through" : "blind"
     }
   }
   const display = projectedModel(d, measured)

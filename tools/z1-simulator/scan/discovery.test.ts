@@ -71,3 +71,26 @@ test("Stop on disagreeing surface samples before any interior check", () => {
   assert.equal(sim.capture(Discovery.parse(workshop)).samples.length, 1)
   assert.throws(() => sim.point(20, 20))
 })
+
+test("A wrong optical estimate or two different floor levels stop the replay", () => {
+  const scene = Discovery.parse(workshop)
+  let count = 0
+  const mismatch = explore(scene, (x, y) => ({
+    kind: "contact",
+    x,
+    y,
+    height: 3,
+    centre: [x, y, 5],
+  }))
+  assert.equal(mismatch.samples.length, 1)
+  assert.equal(mismatch.status, "stopped")
+  assert.equal(mismatch.glb, undefined)
+  const levels = [7, 7, 6, 6, 9, 9, 0, 1]
+  const different = explore(scene, (x, y) => {
+    const height = levels[count++]
+    return { x, y, height, kind: "contact", centre: [x, y, height + 2] }
+  })
+  assert.equal(count, 8)
+  assert.equal(different.status, "stopped")
+  assert.equal(different.glb, undefined)
+})

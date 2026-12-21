@@ -234,8 +234,9 @@ export function usePhotographBed() {
               objects,
               clamps,
               plane.pixels,
-              frames.camera.position,
-              taken
+              frames.camera,
+              taken,
+              pictures
             ),
           }
       } catch (error) {

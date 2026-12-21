@@ -118,8 +118,9 @@ function photograph(solids: Solid[]) {
       objects,
       clamps,
       mosaicPixels(mosaic, pictures),
-      camera.position,
-      photos
+      camera,
+      photos,
+      pictures
     ),
     deviceId,
     connection,
@@ -233,8 +234,9 @@ test.each([165, 180])(
       objects,
       [],
       mosaicPixels(mosaic, pictures),
-      camera.position,
-      photos
+      camera,
+      photos,
+      pictures
     )!
     if (edge === 165)
       expect(observed.blanks.map((b) => b.openings.length)).toEqual([1, 1])
@@ -315,8 +317,9 @@ function opticalCapture(blanks: NonNullable<PhotoScene["blanks"]>) {
     objects,
     [],
     mosaicPixels(mosaic, pictures),
-    camera.position,
-    photos
+    camera,
+    photos,
+    pictures
   )!
   return {
     ...observed,
@@ -347,7 +350,7 @@ test("camera-only exploration of two unknown blanks on the contact simulator", (
   expect(result.measured.flatMap((m) => m.features)).toEqual([
     { opening: 1, kind: "through", depth: 6 },
   ])
-  expect(result.samples).toHaveLength(5)
+  expect(result.samples).toHaveLength(6)
   validateGlb(result.glb!, 8000000)
   for (const fault of ["alarm", "missing", "drift"] as const) {
     const sim = scanSession("pair", fault)
@@ -380,11 +383,23 @@ test("camera-only workshop checks the floor before classifying a pocket", () => 
   ])
   const result = scanSession("workshop").capture(capture)
   expect({ ...capture, at: 0 }).toEqual(workshop)
-  expect(result.status).toBe("partial")
-  expect(result.samples).toHaveLength(6)
-  expect(result.plan.candidates[0].points).toEqual([])
-  expect(result.measured.map((m) => m.height)).toEqual([6, 9])
+  expect(result.status).toBe("complete")
+  expect(result.samples).toHaveLength(12)
+  expect(result.plan.margin).toBe(5)
+  expect(result.modeled).toEqual([1, 2, 3])
+  expect(result.measured.map((m) => m.height)).toEqual([7, 6, 9])
   expect(result.measured[0].features[0]).toEqual({
+    opening: 1,
+    kind: "through",
+    depth: 7,
+  })
+  const fallback = scanSession("workshop").capture({
+    ...capture,
+    blanks: capture.blanks.map((b) => ({ ...b, opticalZ: undefined })),
+  })
+  expect(fallback.status).toBe("partial")
+  expect(fallback.plan.candidates[0].points).toEqual([])
+  expect(result.measured[1].features[0]).toEqual({
     opening: 1,
     kind: "through",
     depth: 6,

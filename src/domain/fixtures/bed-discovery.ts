@@ -1,3 +1,6 @@
+import { parallax } from "./bed-parallax"
+import type { BedPhoto, PhotoPixels } from "./bed-photo"
+import type { MachineCamera } from "./fixture-kit"
 import { components } from "./bed-objects"
 import type { BedView, BedObject } from "./bed-objects"
 import type { ClampMatch } from "./clamp-matching"
@@ -12,9 +15,12 @@ export function discoverBed(
   objects: readonly BedObject[],
   clamps: readonly ClampMatch[],
   pixels: Uint8ClampedArray,
-  lens: readonly [number, number, number],
-  photos: readonly { spindleY: number }[]
+  camera: MachineCamera,
+  photos: readonly BedPhoto[],
+  pictures: readonly PhotoPixels[]
 ) {
+  const lens = camera.position
+  const estimate = parallax(camera, photos, pictures)
   const {
     cell,
     area,
@@ -93,7 +99,14 @@ export function discoverBed(
           projected(left + b.left, top + b.top, left + b.right, top + b.bottom)
         )
       }
-    blanks.push({ ...outer, id: blanks.length + 1, clipped, openings })
+    const opticalZ = clipped ? undefined : estimate(outer, median)
+    blanks.push({
+      ...outer,
+      ...(opticalZ ? { opticalZ } : {}),
+      id: blanks.length + 1,
+      clipped,
+      openings,
+    })
   }
   return obstacles.length > 64
     ? null

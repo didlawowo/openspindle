@@ -36,6 +36,7 @@ export const Discovery = z
         box.extend({
           id: z.int().positive(),
           clipped: z.boolean(),
+          opticalZ: xy.optional(),
           openings: z.array(box).max(64),
         })
       )

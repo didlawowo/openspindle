@@ -32,7 +32,7 @@ With Node 24 and `npm ci`, configure a local stdio server in the client. Replace
 }
 ```
 
-Try asking “Map the simulated bed. Find the stock and openings, verify one point in each region and give me the GLB and remaining uncertainties.” The operator picks the scene at process start (`pair`, `shifted` or `empty`). A second argument `alarm`, `missing` or `drift` injects a fault on the second search.
+Try asking “Map the simulated bed. Find the stock and openings, verify one point in each region and give me the GLB and remaining uncertainties.” The operator picks the scene at process start (`pair`, `shifted`, `workshop` or `empty`). A second argument `alarm`, `missing` or `drift` injects a fault on the second search.
 
 - `probe_status({})` returns the XY field and the remaining budget of 10,000 attempts per process.
 - `probe_point({"x":48,"y":66})` checks one point in support millimetres. Height is relative to the simulated support. The raw ball centre uses the bed Z datum.
@@ -45,3 +45,9 @@ Only the simulator sensor knows the stock. Fixtures, support, tool envelopes and
 This assumes horizontal tops, vertical axis-aligned walls taller than the ball radius and a known support. Touching stocks may merge. Narrow features, angled faces, undercuts, clamping beneath an overhang and shared grid lines with different edge offsets can invalidate the fit. Simulation has no noise or backlash. This tool uses the in-process contact simulator, separate from the TCP simulator and Electron. There is no physical motion interface. Searching down to a simulated support is **not** a procedure for the Z1.
 
 Run `node --test tools/z1-simulator/scan/session.test.ts` for reconstruction, cropped and empty beds, exclusions and latched faults.
+
+## Several blanks and different pocket depths
+
+Use `node tools/z1-simulator/scan/mcp.ts workshop` and call `scan_stock({})`. Each entry in `cavities` carries a `stockId` matching an estimated stock, a bounding box from floor to rim and a depth. The example contains two through openings and one 5 mm deep blind pocket with 4 mm of material left. The net sampled volume is 69,200 mm³. Neither the number of stocks nor their dimensions are supplied to the reconstruction. A candidate floor must span at least two samples, be enclosed even diagonally, and have a level rim belonging to a single stock. Mixed rims, edges of the scan, isolated dips and unknown neighbours cannot establish a cavity. A missed feature can still affect the displayed mesh.
+
+Run `node --test tools/z1-simulator/scan/*.test.ts` with Node 24. A separate firmware test sends moves directly to an in-process SimulatedZ1 with a synthetic trigger surface and an accelerated clock. It verifies 273 PRB replies and translates those readings into grid report lines for the Makera parser. This tests the movement queue and analysis separately from a native levelling cycle. It uses no sockets or machine connection. See [operator-shared grids](supervised-probing.md#analyse-an-existing-grid) for the read-only MCP route.

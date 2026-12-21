@@ -2,6 +2,9 @@ import type { UiResources } from "../en"
 
 export const frJob: UiResources["job"] = {
   supervision: {
+    reference:
+      "Confirmer que le premier point est sur le support plan et qu’aucune fixation n’a été palpée. Cette grille terminée sert uniquement à une estimation.",
+    share: "Confirmer et partager la grille avec MCP",
     title: "MCP · palpage supervisé",
     warning:
       "Six contacts redéfinissent le zéro XYZ. Avant le départ, vérifier la sonde, la transition du signal, la cause des alarmes, les origines, le support, le capteur d’outil, le câble, les fixations et tout le trajet affiché.",

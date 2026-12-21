@@ -53,6 +53,8 @@ export type TruthRecord = {
 }
 
 export type SimulatorOptions = {
+  /** In-process test bed. Vertical trigger Z at the actual machine XY. */
+  readonly probeSurface?: (x: number, y: number) => number
   readonly model: 3 | 4
   readonly atc: boolean
   readonly bedClean: boolean
@@ -1386,6 +1388,7 @@ export class SimulatedZ1 {
    * what carries it; before the app sends a bed, a default stock everywhere.
    */
   private surfaceAt(x: number, y: number): number {
+    if (this.options.probeSurface) return this.options.probeSurface(x, y)
     const [sx, sy] = this.sensor
     if (Math.hypot(x - sx, y - sy) <= SETTER_RADIUS) return sensorZ(this.tool)
     return toolMeetsZ(this.tool, this.bedSurfaceAt(x, y), sensorZ(this.tool))

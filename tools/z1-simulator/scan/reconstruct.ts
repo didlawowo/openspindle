@@ -11,7 +11,8 @@ export type Grid = {
   rows: number
   pitch: number
 }
-type Cell = Extract<Sample, { kind: "contact" }>
+type Cell = Omit<Extract<Sample, { kind: "contact" }>, "centre">
+export type Reading = Cell | Exclude<Sample, { kind: "contact" }>
 type Cluster = { cells: Cell[]; open: boolean }
 function adjacent(i: number, { columns, rows }: Grid) {
   return [
@@ -24,13 +25,12 @@ function adjacent(i: number, { columns, rows }: Grid) {
 
 /** Connected regions in measured samples. A support region touching a
  * refusal, unobserved cell or scan boundary never counts as a hole. */
-export function reconstruct(grid: Grid, samples: Sample[]) {
+export function reconstruct(grid: Grid, samples: Reading[]) {
   const visited = new Set<number>()
-  const stocks: Cluster[] = [],
-    openings: Cluster[] = []
+  const stocks: Cluster[] = []
   for (const [index, sample] of samples.entries()) {
     if (sample.kind !== "contact" || visited.has(index)) continue
-    const raised = sample.height > 0
+    if (sample.height <= 0) continue
     const cluster: Cluster = { cells: [], open: false }
     const queue = [index]
     visited.add(index)
@@ -44,15 +44,14 @@ export function reconstruct(grid: Grid, samples: Sample[]) {
           cluster.open = true
           continue
         }
-        if (visited.has(n) || next.height > 0 !== raised) continue
+        if (visited.has(n) || next.height <= 0) continue
         visited.add(n)
         queue.push(n)
       }
     }
-    if (raised) stocks.push(cluster)
-    else if (!cluster.open) openings.push(cluster)
+    stocks.push(cluster)
   }
-  return { stocks, openings }
+  return { stocks }
 }
 
 export function estimate(
@@ -135,7 +134,12 @@ function mesh(cells: Cell[], pitch: number, edges: Edges) {
   return { positions, normals, indices }
 }
 
-export function model(stocks: Cluster[], pitch: number, edges: Edges) {
+export function model(
+  stocks: Cluster[],
+  pitch: number,
+  edges: Edges,
+  source = "simulation"
+) {
   const parts: GlbPart[] = stocks.map(({ cells }, i) => ({
     name: "Scan " + (i + 1),
     mesh: mesh(cells, pitch, edges),
@@ -146,13 +150,102 @@ export function model(stocks: Cluster[], pitch: number, edges: Edges) {
     },
   }))
   return writeGlbParts(parts, {
-    name: "Simulated stock",
+    name: "Estimated stock",
     generator: "OpenSpindle",
     extras: {
-      source: "simulation",
+      source,
       pitch,
       estimated: true,
       motionAuthorized: false,
     },
   })
+}
+
+/** Only classify a depression surrounded by one continuous measured rim.
+ * Diagonal leaks to unobserved, lower or exterior cells invalidate a cavity.
+ * Never infer an opening from an excluded search. */
+export function detect(
+  grid: Grid,
+  samples: Reading[],
+  edges: Edges,
+  source = "simulation"
+) {
+  const { stocks } = reconstruct(grid, samples)
+  const owner = new Map<Cell, number>()
+  const estimates = stocks.map((s, i) => {
+    for (const c of s.cells) owner.set(c, i)
+    return { id: i + 1, ...estimate(s, grid.pitch, edges) }
+  })
+  const cavities = []
+  const visited = new Set<number>()
+  for (const [index, sample] of samples.entries()) {
+    if (sample.kind !== "contact" || visited.has(index)) continue
+    const floor = sample.height
+    const cells: Cell[] = []
+    const queue = [index]
+    const rim = new Set<number>()
+    let bounded = true
+    visited.add(index)
+    for (const i of queue) {
+      const c = samples[i]
+      if (c.kind !== "contact") continue
+      cells.push(c)
+      const x = i % grid.columns,
+        y = Math.floor(i / grid.columns)
+      for (const dx of [-1, 0, 1])
+        for (const dy of [-1, 0, 1]) {
+          if (!dx && !dy) continue
+          const n = i + dy * grid.columns + dx
+          const other = samples[n]
+          if (
+            x + dx < 0 ||
+            x + dx >= grid.columns ||
+            y + dy < 0 ||
+            y + dy >= grid.rows ||
+            other.kind !== "contact" ||
+            other.height < floor
+          ) {
+            bounded = false
+            continue
+          }
+          if (other.height === floor) {
+            if (!visited.has(n)) {
+              visited.add(n)
+              queue.push(n)
+            }
+          } else rim.add(n)
+        }
+    }
+    if (!bounded || !rim.size || cells.length < 2) continue
+    const walls = [...rim].map((i) => samples[i] as Cell)
+    const stock = owner.get(walls[0])
+    const top = walls[0].height
+    if (
+      stock === undefined ||
+      walls.some((c) => owner.get(c) !== stock || c.height !== top)
+    )
+      continue
+    const region = estimate({ cells, open: false }, grid.pitch, edges)
+    cavities.push({
+      stockId: stock + 1,
+      kind: floor === 0 ? "through" : "blind",
+      points: cells.length,
+      min: [region.min[0], region.min[1], floor],
+      max: [region.max[0], region.max[1], top],
+      depth: top - floor,
+    })
+  }
+  return {
+    estimatedStocks: estimates,
+    cavities,
+    estimatedOpenings: cavities
+      .filter((c) => c.kind === "through")
+      .map((c) => ({
+        ...c,
+        max: [c.max[0], c.max[1], 0],
+        partial: false,
+        volumeMm3: 0,
+      })),
+    glb: stocks.length ? model(stocks, grid.pitch, edges, source) : undefined,
+  }
 }

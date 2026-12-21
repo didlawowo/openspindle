@@ -1,4 +1,5 @@
 import type {
+  ProbeGrid,
   ProbeStatus,
   ProbeProposal,
   ProbeReceipt,
@@ -211,6 +212,7 @@ export interface AppHost {
  */
 export interface Host {
   readonly probe: {
+    grid: (value: ProbeGrid) => Promise<boolean>
     sync: (status: ProbeStatus) => Promise<{
       enabled: boolean
       proposal: ProbeProposal | null

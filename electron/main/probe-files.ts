@@ -12,6 +12,7 @@ import {
 } from "node:fs"
 import { join, isAbsolute } from "node:path"
 import {
+  SharedGrid,
   Proposal,
   Receipt,
   Status,
@@ -36,14 +37,14 @@ function directory() {
     throw new Error("Probe directory must be private and owner-only")
   return path
 }
-function read(name: string): unknown {
+function read(name: string, limit = 32768): unknown {
   const file = openSync(
     join(directory(), name),
     constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
   )
   try {
     const stat = fstatSync(file)
-    if (!stat.isFile() || stat.size > 32768)
+    if (!stat.isFile() || stat.size > limit)
       throw new Error("Invalid probe record")
     return JSON.parse(readFileSync(file, "utf8"))
   } finally {
@@ -100,4 +101,16 @@ export function readReceipt(id: string) {
   const receipt = Receipt.parse(read(key + ".result"))
   if (receipt.id !== key) throw new Error("Wrong probe result")
   return receipt
+}
+
+export function publishGrid(value: unknown) {
+  const data = SharedGrid.parse(value)
+  publish(data.run + ".grid", data)
+  return true
+}
+export function readGrid(run: string) {
+  const key = SharedGrid.shape.run.parse(run)
+  const data = SharedGrid.parse(read(key + ".grid", 512 * 1024))
+  if (data.run !== key) throw Error("Wrong run")
+  return data
 }

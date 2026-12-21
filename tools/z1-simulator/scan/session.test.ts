@@ -58,3 +58,23 @@ test("Bound requests, avoid fixtures and preserve partial crops", () => {
   assert.ok("estimatedStocks" in empty.summary)
   assert.deepEqual(empty.summary.estimatedStocks, [])
 })
+
+test("Assign two through openings and one blind pocket to three different blanks", () => {
+  const { summary, glb } = session("workshop").scan(grid)
+  assert.ok("estimatedStocks" in summary)
+  assert.deepEqual(
+    summary.estimatedStocks.map((s) => s.volumeMm3),
+    [30900, 27450, 10850]
+  )
+  assert.deepEqual(
+    summary.cavities.map((c) => [c.stockId, c.kind, c.depth, c.min, c.max]),
+    [
+      [1, "blind", 5, [120, 45, 4], [145, 75, 9]],
+      [2, "through", 6, [45, 60, 0], [70, 85, 6]],
+      [3, "through", 7, [35, 135, 0], [60, 150, 7]],
+    ]
+  )
+  assert.equal(summary.estimatedOpenings.length, 2)
+  assert.ok(glb)
+  validateGlb(glb, 8_000_000)
+})

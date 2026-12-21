@@ -98,6 +98,7 @@ export function fakeHost(): Host {
       watchMainErrors: vi.fn(() => () => {}),
     },
     probe: {
+      grid: async () => false,
       sync: async () => ({ enabled: false, proposal: null }),
       result: async () => false,
     },

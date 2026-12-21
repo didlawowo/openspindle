@@ -12,7 +12,7 @@ export type Sample = { x: number; y: number } & (
   | { kind: "excluded"; reason: string }
   | { kind: "fault"; reason: string; at: Pose }
 )
-export type SceneId = "pair" | "shifted" | "empty"
+export type SceneId = "pair" | "shifted" | "empty" | "workshop"
 export const field = { min: 10, max: 170, supportZ: 1 }
 const fixtures: Solid[] = [
   { material: "clamp", name: "Bride", min: [90, 135, 1], max: [130, 145, 10] },
@@ -52,7 +52,18 @@ export function bench(scene: SceneId, fault?: Fault) {
     stock(70, 35, 90, 115, 6)
     stock(45, 35, 70, 60, 6)
     stock(45, 85, 70, 115, 6)
-    stock(110, 45, 150, 105, 9)
+    if (scene === "workshop") {
+      // A second frame with a floor at 4 mm and a third with a through slot.
+      stock(105, 25, 120, 95, 9)
+      stock(145, 25, 160, 95, 9)
+      stock(120, 25, 145, 45, 9)
+      stock(120, 75, 145, 95, 9)
+      stock(120, 45, 145, 75, 4)
+      stock(20, 125, 35, 160, 7)
+      stock(60, 125, 75, 160, 7)
+      stock(35, 125, 60, 135, 7)
+      stock(35, 150, 60, 160, 7)
+    } else stock(110, 45, 150, 105, 9)
   }
   const observe = sensor(profile, solids, fault)
   let pose = profile.start

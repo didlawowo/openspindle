@@ -3,7 +3,7 @@ import { profile } from "./scenes.ts"
 import { bench, field } from "./bench.ts"
 import type { Sample, SceneId } from "./bench.ts"
 import type { Fault } from "./contact.ts"
-import { estimate, model, reconstruct } from "./reconstruct.ts"
+import { detect } from "./reconstruct.ts"
 import type { Grid } from "./reconstruct.ts"
 
 export function session(scene: SceneId, fault?: Fault) {
@@ -100,7 +100,7 @@ export function session(scene: SceneId, fault?: Fault) {
         // retains the actual sampled coordinates and unmodified trigger.
         ordered[i] = { ...result, x: ordered[i].x, y: ordered[i].y }
       }
-    const { stocks, openings } = reconstruct(grid, ordered)
+    const { glb, ...detection } = detect(grid, ordered, edges)
     const summary = {
       refinements: samples.length - ordered.length,
       fittedEdges: Object.fromEntries(edges),
@@ -109,13 +109,12 @@ export function session(scene: SceneId, fault?: Fault) {
       grid,
       excluded: samples.filter((s) => s.kind === "excluded").length,
       contacts: samples.filter((s) => s.kind === "contact").length,
-      estimatedStocks: stocks.map((s) => estimate(s, pitch, edges)),
-      estimatedOpenings: openings.map((s) => estimate(s, pitch, edges)),
+      ...detection,
     }
     return {
       summary,
       samples,
-      glb: stocks.length ? model(stocks, pitch, edges) : undefined,
+      glb,
     }
   }
   return { point, scan, status: () => ({ remaining, stopped }) }

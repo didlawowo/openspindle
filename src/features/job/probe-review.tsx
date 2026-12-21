@@ -37,6 +37,8 @@ export function useProbeReview(
   const [pending, setPending] = useState<ProbeProposal | null>(null)
   const [signal, setSignal] = useState<{ id: string; at: number } | null>(null)
   const [confirmed, confirm] = useState<string | null>(null)
+  const [enabled, enable] = useState(false)
+  const [shared, share] = useState("")
   const [failed, setFailed] = useState(false)
   const consumed = useRef<string | null>(null)
   const syncTime = useRef(0)
@@ -145,6 +147,7 @@ export function useProbeReview(
         }
         const reply = await host.probe.sync({ ...status, at: Date.now() })
         if (closed || !reply.enabled) return
+        enable(true)
         syncTime.current = Date.now()
         setFailed(false)
         if (
@@ -273,8 +276,48 @@ export function useProbeReview(
       </CardContent>
     </Card>
   ) : null
+  const ended =
+    enabled &&
+    view.kind === "ended" &&
+    view.outcome === "completed" &&
+    !view.job.error &&
+    !view.job.faults.length &&
+    view.session?.runId === view.job.id
+      ? view
+      : null
+  const grids = ended?.job.measurements.filter((m) => m.kind === "grid") ?? []
+  const grid = grids.length === 1 ? grids[0] : null
+  const source = ended?.session?.surveySource
+  const run = ended?.job.id
+  const exportPanel =
+    run &&
+    source &&
+    source !== "unknown" &&
+    grid?.status === "completed" &&
+    grid.rows * grid.columns <= 10000 &&
+    grid.heights.every((row) => row.every((h) => h !== null)) ? (
+      <Card size="sm">
+        <CardContent className="flex flex-col gap-2">
+          <p>{t("supervision.reference")}</p>
+          <Button
+            variant="outline"
+            onClick={() =>
+              void host.probe
+                .grid({ run, source, grid })
+                .then(() => share(run))
+                .catch(() => toast.error(t("supervision.failed")))
+            }
+          >
+            {t("supervision.share")}
+          </Button>
+          {shared === run && (
+            <code className="break-all select-all">{run}</code>
+          )}
+        </CardContent>
+      </Card>
+    ) : null
   return {
-    panel,
+    panel: exportPanel ?? panel,
     requested: !!pending,
     consume,
     reason: pending && !ready() ? t("supervision.blocked") : null,

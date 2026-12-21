@@ -1,3 +1,4 @@
+import { GridMeasurementSchema } from "../../machine/contract/job.ts"
 import { z } from "zod"
 
 /** Across the local MCP boundary only identifiers travel toward the app.
@@ -57,7 +58,24 @@ export type ProbeStatus = z.infer<typeof Status>
 export type ProbeProposal = z.infer<typeof Proposal>
 export const FRESH = 3500
 export const REVIEW_MS = 120000
+export const SharedGrid = z.strictObject({
+  run: z.uuid(),
+  source: z.enum(["controller", "simulator"]),
+  grid: GridMeasurementSchema.refine(
+    (g) =>
+      g.status === "completed" &&
+      g.rows * g.columns <= 10000 &&
+      g.heights.length === g.rows &&
+      g.heights.every(
+        (row) => row.length === g.columns && row.every((h) => h !== null)
+      ) &&
+      g.xCoordinates.length === g.columns &&
+      g.yCoordinates.length === g.rows
+  ),
+})
+export type ProbeGrid = z.infer<typeof SharedGrid>
 export const probeMethods = {
+  "probe.grid": { params: SharedGrid, result: z.boolean() },
   "probe.sync": {
     params: Status,
     result: z.strictObject({

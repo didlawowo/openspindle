@@ -65,6 +65,7 @@ export async function connectElectronHost(
   return {
     machine,
     probe: {
+      grid: (value) => peer.call("probe.grid", value),
       sync: (status) => peer.call("probe.sync", status),
       result: (value) => peer.call("probe.result", value),
     },

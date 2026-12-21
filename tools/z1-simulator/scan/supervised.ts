@@ -1,3 +1,4 @@
+import { detectGrid } from "./grid.ts"
 /** Separate entry point. The only write toward Job is an opaque request ID. */
 import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -6,6 +7,7 @@ import { McpServer } from "@modelcontextprotocol/server"
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio"
 import { z } from "zod"
 import {
+  readGrid,
   readStatus,
   requestReview,
   readReceipt,
@@ -93,5 +95,24 @@ server.registerTool(
       writeFileSync(path, glb, { flag: "wx", mode: 0o600 })
       return { ...extras, path }
     }, "Missing or inconsistent records, or export unavailable. Inspect the surveys.")
+)
+server.registerTool(
+  "detect_stock",
+  {
+    description:
+      "Detect multiple blanks, through openings and blind pockets on an operator-shared completed height grid. Returns one estimated GLB, stock IDs and cavity depths. Never requests motion. Visualization only.",
+    inputSchema: z.strictObject({ run: z.uuid() }),
+  },
+  ({ run }) =>
+    answer(() => {
+      const { glb, ...result } = detectGrid(readGrid(run))
+      if (!glb) return { ...result, path: null }
+      const path = join(
+        mkdtempSync(join(tmpdir(), "openspindle-grid-")),
+        "stocks.glb"
+      )
+      writeFileSync(path, glb, { flag: "wx", mode: 0o600 })
+      return { ...result, path }
+    }, "No usable shared grid. Check the run, support reference and square 2.5 or 5 mm spacing. Do not retry probing.")
 )
 await server.connect(new StdioServerTransport())

@@ -9,7 +9,7 @@ import { session } from "./session.ts"
 import { field } from "./bench.ts"
 
 const scene = z
-  .enum(["pair", "shifted", "empty"])
+  .enum(["pair", "shifted", "empty", "workshop"])
   .parse(process.argv[2] ?? "pair")
 const fault = z
   .enum(["alarm", "missing", "drift"])
@@ -59,7 +59,7 @@ server.registerTool(
   "scan_stock",
   {
     description:
-      "Simulate a raster of vertical touches. Returns estimated stock bounds, openings, JSON evidence and local GLB path. Omit arguments for a 5 mm survey. Use 2.5 mm for finer sampling. Region edges in 0.5 mm increments, span divisible by pitch. Unknown cells are excluded. Never use as machining clearance.",
+      "Simulate a raster of vertical touches. Detect all stocks, through openings and blind pockets per stock. Returns estimated bounds, depths, JSON evidence and local GLB path. Omit arguments for a 5 mm survey. Use 2.5 mm for finer sampling. Region edges in 0.5 mm increments, span divisible by pitch. Unknown cells are excluded. Never use as machining clearance.",
     inputSchema: z.strictObject({
       left: coordinate.default(10),
       front: coordinate.default(10),

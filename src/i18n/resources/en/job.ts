@@ -1,5 +1,8 @@
 export const enJob = {
   supervision: {
+    reference:
+      "Confirm the first sample is on a flat support and no fixture was sampled. Share this completed grid for estimation only.",
+    share: "Confirm and share grid with MCP",
     title: "MCP · supervised probe",
     warning:
       "Six touches replace work XYZ. Check probe integrity, signal transition, prior alarm cause, homing, support, tool setter, cable, fixtures and the entire displayed path before Run.",

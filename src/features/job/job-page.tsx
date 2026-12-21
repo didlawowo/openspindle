@@ -1,3 +1,4 @@
+import { retireCapture } from "@/features/bed-photo/bed-picture"
 import { useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useDefaultLayout } from "react-resizable-panels"
@@ -43,6 +44,7 @@ import type { ProgramCheck } from "./program-check"
 import { useCutPrediction } from "./use-cut-prediction"
 import { useJobTimeline } from "./use-job-timeline"
 import type { JobTimeline } from "./use-job-timeline"
+import { useCameraSurvey } from "./use-camera-survey"
 import { useProbeReview } from "./probe-review"
 import { useJobView } from "./use-job-view"
 
@@ -51,10 +53,12 @@ import { useJobView } from "./use-job-view"
  * checks to its end.
  */
 function JobPanel({
+  camera,
   view,
   subject,
   check,
 }: {
+  camera: ReturnType<typeof useCameraSurvey>
   view: JobView
   subject: JobSubject | null
   check: ProgramCheck
@@ -78,7 +82,7 @@ function JobPanel({
   const [keep, setKeep] = useState(false)
   const keepable =
     view.kind === "idle" && firstTool !== null && held === firstTool
-  const review = useProbeReview(subject, view, checklist, keepable && keep)
+  const review = useProbeReview(camera, view, checklist, keepable && keep)
   const run: MachineAction = {
     reason: checklist.blocker ?? review.reason,
     pending: runJob.pending,
@@ -86,6 +90,7 @@ function JobPanel({
       if (!subject || !checklist.ready) return
       const ticket = review.consume()
       if (review.requested && !ticket) return
+      retireCapture()
       runJob.start(
         subject.plate,
         subject.compiled,
@@ -215,7 +220,8 @@ export function JobPage({
         : null,
     [selectedPlate, selectedCompiled]
   )
-  const subject = jobSubject(view, selected)
+  const camera = useCameraSurvey(selected, view.kind === "idle")
+  const subject = jobSubject(view, camera.preview)
   const check = useCompiledProgramCheck(subject?.compiled ?? null)
   const timeline = useJobTimeline(subject, followTarget(view))
   const prediction = useCutPrediction(subject)
@@ -247,7 +253,7 @@ export function JobPage({
         maxSize={640}
         groupResizeBehavior="preserve-pixel-size"
       >
-        <JobPanel view={view} subject={subject} check={check} />
+        <JobPanel camera={camera} view={view} subject={subject} check={check} />
       </ResizablePanel>
       <ResizableHandle withHandle aria-label={t("jobPage.resizeJobPanel")} />
       <ResizablePanel id="job-viewer" minSize={320}>

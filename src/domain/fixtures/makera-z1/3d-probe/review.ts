@@ -111,7 +111,8 @@ export function cornerPlan(
 export function reviewable(
   snapshot: MachineSnapshot,
   plate: Plate,
-  now: number
+  now: number,
+  cameraSimulation = false
 ) {
   const { connection, telemetry: t, anchors, availability } = snapshot
   const device = connection.device
@@ -122,7 +123,7 @@ export function reviewable(
     connection.status !== "connected" ||
     connection.restarting ||
     connection.restartNeeded ||
-    isSimulator(device) ||
+    isSimulator(device) !== cameraSimulation ||
     !["Z1", "Z1 Pro"].includes(device.model) ||
     machineId(device) !== plate.setup.deviceId ||
     !stored ||

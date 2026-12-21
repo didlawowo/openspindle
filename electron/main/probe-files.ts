@@ -63,11 +63,31 @@ export function readStatus() {
   if (age < 0 || age > FRESH) throw new Error("Stale Job view")
   return status
 }
-export function requestReview(token: string) {
+export function requestReview(
+  token: string,
+  mode: "corner" | "contour" | "photo" = "corner"
+) {
   const status = readStatus()
+  const contour = mode === "contour"
+  if (mode === "photo" && !status.photoAvailable)
+    throw Error("Camera not available")
+  if (mode === "corner" && status.simulator) throw Error("Camera review only")
   if (status.state !== "reviewable" || status.offer?.token !== token)
     throw new Error("No matching reviewable operation")
-  const proposal = Proposal.parse({ id: randomUUID(), token, at: Date.now() })
+  if (
+    contour &&
+    (!status.camera ||
+      Date.now() < status.camera.at ||
+      Date.now() - status.camera.at >= REVIEW_MS)
+  )
+    throw Error("No fresh camera survey")
+  const proposal = Proposal.parse({
+    id: randomUUID(),
+    token,
+    at: Date.now(),
+    ...(mode === "photo" ? { photo: true } : {}),
+    ...(contour ? { contour: true } : {}),
+  })
   writeFileSync(
     join(directory(), token + ".request"),
     JSON.stringify(proposal),

@@ -1,5 +1,11 @@
 export const enJob = {
   supervision: {
+    stopPhoto: "Stop after this move",
+    takePhoto: "Checked · Park and photograph the bed",
+    photo:
+      "Camera motion · Verify the probe, previous alarm, cable, clearance and Y travel before starting. This request cannot run a probe cycle.",
+    contour:
+      "Camera survey · Four outside corners, 24 touches. Each cycle resets work XYZ. Check every approach and the tool setter path. The photo cannot verify clearance.",
     reference:
       "Confirm the first sample is on a flat support and no fixture was sampled. Share this completed grid for estimation only.",
     share: "Confirm and share grid with MCP",

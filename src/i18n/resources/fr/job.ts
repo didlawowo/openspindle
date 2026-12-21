@@ -2,6 +2,12 @@ import type { UiResources } from "../en"
 
 export const frJob: UiResources["job"] = {
   supervision: {
+    stopPhoto: "Arrêter après ce mouvement",
+    takePhoto: "Vérifié · Dégager et photographier le plateau",
+    photo:
+      "Déplacement pour la photo · Vérifier la sonde, la cause des alarmes, le câble, le dégagement et la course Y. Cette demande ne lance aucun palpage.",
+    contour:
+      "Relevé caméra · Quatre coins extérieurs, 24 contacts. Chaque cycle redéfinit le zéro XYZ. Vérifier chaque approche et le trajet vers le capteur d’outil. La photo ne garantit pas les dégagements.",
     reference:
       "Confirmer que le premier point est sur le support plan et qu’aucune fixation n’a été palpée. Cette grille terminée sert uniquement à une estimation.",
     share: "Confirmer et partager la grille avec MCP",

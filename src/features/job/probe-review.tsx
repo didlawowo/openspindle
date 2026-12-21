@@ -9,32 +9,33 @@ import {
   cornerPlan,
   reviewable,
 } from "@/domain/fixtures/makera-z1/3d-probe/review"
+import { isSimulator } from "@/machine/contract"
+import { usePhotographBed } from "@/features/bed-photo/use-photograph-bed"
 import { useHost } from "@/platform/host-context"
 import { useMachineSnapshot, useReadSwitches } from "@/platform/machine"
 import { FRESH, REVIEW_MS } from "@/platform/contract/probe-review"
-import type {
-  ProbeStatus,
-  ProbeProposal,
-} from "@/platform/contract/probe-review"
-import type { JobSubject, JobView } from "./job-view"
+import type { ProbeStatus } from "@/platform/contract/probe-review"
+import type { useCameraSurvey } from "./use-camera-survey"
+import type { JobView } from "./job-view"
 import type { RunChecklist } from "./run-checklist"
 
 /** No command can originate in the polling loop. A proposal only adds
  * restrictions to the existing Job button and associates a result ID. */
 export function useProbeReview(
-  subject: JobSubject | null,
+  camera: ReturnType<typeof useCameraSurvey>,
   view: JobView,
   checks: RunChecklist,
   keep: boolean
 ) {
   const { t } = useTranslation("job")
   const host = useHost()
+  const photo = usePhotographBed()
   const snapshot = useMachineSnapshot()
   const read = useReadSwitches()
   const plates = useWorkspace((s) => s.plates)
   const tools = useWorkspace((s) => s.tools)
   const [epoch, rotate] = useState(0)
-  const [pending, setPending] = useState<ProbeProposal | null>(null)
+  const { pending, setPending, base: subject, survey } = camera
   const [signal, setSignal] = useState<{ id: string; at: number } | null>(null)
   const [confirmed, confirm] = useState<string | null>(null)
   const [enabled, enable] = useState(false)
@@ -85,7 +86,7 @@ export function useProbeReview(
     !snapshot.telemetry.alarm
   const token = useMemo(
     () => crypto.randomUUID(),
-    [plan, frame, connection, position, healthy, epoch, keep]
+    [plan, frame, connection, position, healthy, epoch, keep, survey]
   )
   const current = useRef<ProbeStatus>({
     at: 0,
@@ -102,15 +103,24 @@ export function useProbeReview(
   }, [pending])
   const proposal =
     pending?.token === token && clock - pending.at < REVIEW_MS ? pending : null
+  function freshCamera() {
+    const age = Date.now() - (survey?.report.at ?? 0)
+    return !!survey && age >= 0 && age < REVIEW_MS
+  }
+  const simulator =
+    !!snapshot.connection.device && isSimulator(snapshot.connection.device)
   function eligible() {
     return !!(
       plate &&
       plan &&
       idle &&
       !keep &&
+      (!pending?.contour || freshCamera()) &&
       checks.ready &&
       !checks.checks.some((c) => c.result.warning) &&
-      reviewable(snapshot, plate, Date.now())
+      (!simulator || !pending || pending.photo || pending.contour) &&
+      !photo.shooting &&
+      reviewable(snapshot, plate, Date.now(), simulator)
     )
   }
   useEffect(() => {
@@ -130,6 +140,11 @@ export function useProbeReview(
       at: Date.now(),
       state,
       reason,
+      photoAvailable: photo.reason === null && !photo.shooting,
+      ...(simulator ? { simulator: true as const } : {}),
+      ...(state === "reviewable" && survey && freshCamera()
+        ? { camera: survey.report }
+        : {}),
       offer: plan && state === "reviewable" ? { token, ...plan } : null,
       motionAuthorized: false,
     }
@@ -176,6 +191,7 @@ export function useProbeReview(
   function ready() {
     if (
       !proposal ||
+      proposal.photo ||
       !eligible() ||
       failed ||
       confirmed !== proposal.id ||
@@ -198,7 +214,7 @@ export function useProbeReview(
     consumed.current = proposal.id
     setPending(null)
     rotate((n) => n + 1)
-    return { id: proposal.id, connection, frame }
+    return { id: proposal.id, connection, frame, contour: proposal.contour }
   }
   function inspect() {
     if (!proposal || !eligible()) return
@@ -215,6 +231,11 @@ export function useProbeReview(
       onError: (e) => toast.error(e.message),
     })
   }
+  function dismiss() {
+    consumed.current = pending?.id ?? null
+    rotate((n) => n + 1)
+    setPending(null)
+  }
   const panel = pending ? (
     <Card size="sm">
       <CardHeader>
@@ -223,54 +244,89 @@ export function useProbeReview(
         </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-2">
-        <p>{t("supervision.warning")}</p>
-        {proposal && plan ? (
+        {pending.photo ? (
           <>
-            <p className="font-numeric">
-              {t("supervision.geometry", {
-                corner: plan.corner,
-                x: plan.start[0],
-                y: plan.start[1],
-                dx: plan.distance[0],
-                dy: plan.distance[1],
-                z: plan.depth,
-              })}
-            </p>
+            <p role="alert">{t("supervision.photo")}</p>
             <Button
               variant="outline"
               disabled={
-                !eligible() ||
-                !snapshot.availability.readSwitches.allowed ||
-                read.isPending
+                !photo.shooting &&
+                (!proposal || !eligible() || failed || !!photo.reason)
               }
-              onClick={inspect}
+              onClick={() => {
+                if (photo.shooting) {
+                  photo.run()
+                  return
+                }
+                if (
+                  !proposal ||
+                  !eligible() ||
+                  failed ||
+                  photo.reason ||
+                  consumed.current === proposal.id ||
+                  Date.now() - proposal.at >= REVIEW_MS ||
+                  Date.now() - syncTime.current >= FRESH
+                )
+                  return
+                consumed.current = proposal.id
+                void photo.capture().finally(dismiss)
+              }}
             >
-              {t("supervision.read")}
-            </Button>
-            <Button
-              variant="outline"
-              disabled={
-                signal?.id !== proposal.id ||
-                clock - signal.at >= 30000 ||
-                !eligible() ||
-                confirmed === proposal.id
-              }
-              onClick={() => confirm(proposal.id)}
-            >
-              {t("supervision.confirm")}
+              {photo.shooting
+                ? t("supervision.stopPhoto")
+                : t("supervision.takePhoto")}
             </Button>
           </>
         ) : (
-          <p>{t("supervision.blocked")}</p>
+          <>
+            {pending.contour && <p role="alert">{t("supervision.contour")}</p>}
+            <p>{t("supervision.warning")}</p>
+            {proposal && plan ? (
+              <>
+                {(pending.contour ? survey?.report.plans : [plan])?.map(
+                  (step) => (
+                    <p key={step.corner} className="font-numeric">
+                      {t("supervision.geometry", {
+                        corner: step.corner,
+                        x: step.start[0],
+                        y: step.start[1],
+                        dx: step.distance[0],
+                        dy: step.distance[1],
+                        z: step.depth,
+                      })}
+                    </p>
+                  )
+                )}
+                <Button
+                  variant="outline"
+                  disabled={
+                    !eligible() ||
+                    !snapshot.availability.readSwitches.allowed ||
+                    read.isPending
+                  }
+                  onClick={inspect}
+                >
+                  {t("supervision.read")}
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={
+                    signal?.id !== proposal.id ||
+                    clock - signal.at >= 30000 ||
+                    !eligible() ||
+                    confirmed === proposal.id
+                  }
+                  onClick={() => confirm(proposal.id)}
+                >
+                  {t("supervision.confirm")}
+                </Button>
+              </>
+            ) : (
+              <p>{t("supervision.blocked")}</p>
+            )}
+          </>
         )}
-        <Button
-          variant="ghost"
-          onClick={() => {
-            consumed.current = pending.id
-            rotate((n) => n + 1)
-            setPending(null)
-          }}
-        >
+        <Button variant="ghost" disabled={photo.shooting} onClick={dismiss}>
           {t("supervision.reject")}
         </Button>
       </CardContent>

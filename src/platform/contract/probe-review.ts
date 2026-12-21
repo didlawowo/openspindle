@@ -19,22 +19,33 @@ export const Offer = z.strictObject({
   depth: z.number().positive(),
   diameter: z.number().positive(),
 })
+export const CameraReport = z.strictObject({
+  at: z.number(),
+  stocks: z.int().positive(),
+  obstacles: z.int().nonnegative(),
+  plans: z.array(Offer.omit({ token: true })).length(4),
+})
 export const Status = z.strictObject({
   at: z.number(),
   state: z.enum(["offline", "blocked", "reviewable", "running", "ended"]),
   offer: Offer.nullable(),
+  camera: CameraReport.optional(),
+  simulator: z.literal(true).optional(),
+  photoAvailable: z.boolean().optional(),
   reason: z.string().max(120),
   motionAuthorized: z.literal(false),
 })
 export const Proposal = z.strictObject({
+  contour: z.literal(true).optional(),
+  photo: z.literal(true).optional(),
   token: z.uuid(),
   id: z.uuid(),
   at: z.number(),
 })
-export const Receipt = z.strictObject({
+const Single = z.strictObject({
   id: z.uuid(),
   run: z.uuid(),
-  source: z.literal("controller"),
+  source: z.enum(["controller", "simulator"]),
   plate: z.string().max(200),
   connection: z.uuid(),
   frame: z.string().max(200),
@@ -52,6 +63,14 @@ export const Receipt = z.strictObject({
       tool: z.string().max(200),
     })
     .nullable(),
+})
+export const Receipt = Single.extend({
+  contour: z
+    .array(
+      Single.pick({ corner: true, points: true, times: true, measured: true })
+    )
+    .length(4)
+    .optional(),
 })
 export type ProbeReceipt = z.infer<typeof Receipt>
 export type ProbeStatus = z.infer<typeof Status>

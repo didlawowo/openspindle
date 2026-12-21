@@ -66,6 +66,32 @@ server.registerTool(
     )
 )
 server.registerTool(
+  "request_bed_photo",
+  {
+    description:
+      "Request local approval of a moving bed photo sequence. The operator checks clearance and starts in Job. Read probe_status for a fresh camera offer afterwards. Do not retry.",
+    inputSchema: z.strictObject({ token: z.uuid() }),
+  },
+  ({ token }) =>
+    answer(
+      () => ({ ...requestReview(token, "photo"), state: "requested" }),
+      "No fresh photo offer. Ask the operator to inspect Job."
+    )
+)
+server.registerTool(
+  "request_camera_survey",
+  {
+    description:
+      "Request local review of four camera-checked exterior corners (24 contacts, four work XYZ resets) on the selected blank. Requires a fresh camera offer. Never starts motion or retries.",
+    inputSchema: z.strictObject({ token: z.uuid() }),
+  },
+  ({ token }) =>
+    answer(
+      () => ({ ...requestReview(token, "contour"), state: "requested" }),
+      "Missing fresh camera offer or request already made. Ask the operator to inspect Job."
+    )
+)
+server.registerTool(
   "probe_result",
   {
     description:
@@ -82,8 +108,10 @@ server.registerTool(
   "reconstruct_stock",
   {
     description:
-      "Estimate a rectangular exterior wireframe from four separate supervised corners. Visualization only.",
-    inputSchema: z.strictObject({ ids: z.array(z.uuid()).length(4) }),
+      "Estimate a rectangular exterior wireframe from one camera survey id or four separate supervised corners. Visualization only.",
+    inputSchema: z.strictObject({
+      ids: z.union([z.array(z.uuid()).length(4), z.array(z.uuid()).length(1)]),
+    }),
   },
   ({ ids }) =>
     answer(() => {

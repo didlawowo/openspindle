@@ -1,3 +1,4 @@
+import type { ClampMatch } from "@/domain/fixtures/clamp-matching"
 import { createAtom, useSelector } from "@tanstack/react-store"
 import type { BedObject, BedView } from "@/domain/fixtures/bed-objects"
 import type { BedPhoto, BedPicture } from "@/domain/fixtures/bed-photo"
@@ -5,6 +6,11 @@ import type { MachineCamera } from "@/domain/fixtures/fixture-kit"
 
 /** What the photos of a picture show lying on the bed, and what found it there. */
 export type FoundOnBed = {
+  readonly evidence?: {
+    at: number
+    connection: string
+    clamps: readonly ClampMatch[]
+  }
   /** The device whose bed was photographed, as plates name theirs (`PlateSetup.deviceId`). */
   readonly deviceId: string | null
   readonly camera: MachineCamera
@@ -71,6 +77,7 @@ export function setShooting(shooting: BedPictureState["shooting"]) {
   bedPictureAtom.set((state) => ({
     ...state,
     shooting,
+    ...(shooting?.done === 0 ? { found: null } : {}),
     stopRequested: shooting?.done ? state.stopRequested : false,
   }))
 }
@@ -88,4 +95,13 @@ export function toggleBedPicture() {
 
 export function toggleRecognition() {
   bedPictureAtom.set((state) => ({ ...state, inspecting: !state.inspecting }))
+}
+
+/** A Run consumes the capture, even when the controller rejects the program. */
+export function retireCapture() {
+  bedPictureAtom.set((state) =>
+    state.found?.evidence
+      ? { ...state, found: { ...state.found, evidence: undefined } }
+      : state
+  )
 }

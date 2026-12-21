@@ -10,13 +10,20 @@ function consistent(values: number[]) {
   return values.reduce((x, y) => x + y, 0) / values.length
 }
 
-export function envelope(records: ProbeReceipt[]) {
+export function envelope(input: ProbeReceipt[]) {
+  const batch = input.length === 1 ? input[0].contour : undefined
+  if (!batch && input.some((r) => r.contour))
+    throw Error("Do not mix camera and individual surveys")
+  const records = batch ? batch.map((r) => ({ ...input[0], ...r })) : input
   const first = records[0]
   if (
     records.length !== 4 ||
     new Set(records.map((r) => r.corner)).size !== 4 ||
-    new Set(records.map((r) => r.id)).size !== 4 ||
-    new Set(records.map((r) => r.run)).size !== 4
+    (!batch &&
+      (new Set(records.map((r) => r.id)).size !== 4 ||
+        new Set(records.map((r) => r.run)).size !== 4)) ||
+    (batch &&
+      records.some((r, i) => i > 0 && r.times[0] <= records[i - 1].times[5]))
   )
     throw Error("Four distinct corners required")
   const corners = records.map((r) => {
@@ -24,6 +31,7 @@ export function envelope(records: ProbeReceipt[]) {
     if (
       !m ||
       r.outcome !== "completed" ||
+      r.source !== first.source ||
       r.plate !== first.plate ||
       r.connection !== first.connection ||
       r.frame !== first.frame ||
@@ -62,7 +70,8 @@ export function envelope(records: ProbeReceipt[]) {
     hi,
     size,
     unknown: "interior, recesses, flatness, underside and clearances",
-    runs: records.map((r) => r.run),
+    source: first.source,
+    runs: [...new Set(records.map((r) => r.run))],
   }
   const parts: GlbPart[] = []
   const line = Math.min(0.25, ...size.map((v) => v / 10))

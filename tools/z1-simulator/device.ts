@@ -1181,7 +1181,17 @@ export class SimulatedZ1 {
     // M480.n: the 3D probe's corner and centre routines, from where the probe is.
     if (/^M0*480\.\d+/.test(code)) {
       this.afterDrain((at) => {
-        this.runRoutine(originRoutine(code, [...this.mpos], this.stepMs), at)
+        const steps = originRoutine(
+          code,
+          [...this.mpos],
+          this.stepMs,
+          this.bed?.stock ?? undefined
+        )
+        if (!steps.length) {
+          this.halt(3, "ALARM: Probe fail")
+          return
+        }
+        this.runRoutine(steps, at)
         this.reply("ok")
       })
       return

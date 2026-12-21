@@ -202,7 +202,11 @@ export function useRunJob() {
     )
     const runPlate = () => {
       const session = createJobSession(plate, label, compiled, library, plan)
-      jobSessionStore.actions.begin(session)
+      const source = () => {
+        if (!device) return "unknown"
+        return isSimulator(device) ? "simulator" : "controller"
+      }
+      jobSessionStore.actions.begin({ ...session, surveySource: source() })
       run.mutate(
         {
           id: session.runId,

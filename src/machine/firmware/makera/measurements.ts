@@ -70,6 +70,7 @@ export class MakeraMeasurements {
    * The contacts of the routine running, and whether it has searched across X or Y. A Z probe's
    * are held until it ends, as a corner routine touches the top the same way before its sides.
    */
+  private times: number[] = []
   private contacts: [number, number, number][] = []
   /** The last contact's work X and Y, from the work origin reported with it. */
   private lastWork: [number, number] | null = null
@@ -81,6 +82,28 @@ export class MakeraMeasurements {
 
   get list(): readonly JobMeasurement[] {
     return this.items
+  }
+
+  /** A stopped routine can end before the first lateral search distinguishes a
+   * corner from a Z touch. Keep its raw triggers without claiming a surface. */
+  get interrupted(): readonly JobMeasurement[] {
+    if (
+      this.state !== Z_PROBING ||
+      this.sides ||
+      !this.started ||
+      !this.contacts.length ||
+      this.items.length >= MAX_MEASUREMENTS
+    )
+      return this.list
+    return [
+      ...this.items,
+      {
+        kind: "contacts",
+        contacts: [...this.contacts],
+        times: [...this.times],
+        ...this.started,
+      },
+    ]
   }
 
   /** Reads one reported line; true when the measurements changed. */
@@ -138,6 +161,7 @@ export class MakeraMeasurements {
           })
         : false
     this.touchIndex = null
+    this.times = []
     this.contacts = []
     this.lastWork = null
     this.sides = false
@@ -161,6 +185,7 @@ export class MakeraMeasurements {
     if (this.contacts.length >= MAX_ROUTINE_CONTACTS) return false
     this.started ??= { line, at: now }
     this.contacts.push(contact)
+    this.times.push(now)
     const origin = telemetry?.workOrigin
     this.lastWork = origin ? [machineX - origin.x, machineY - origin.y] : null
     // A Z probe's contacts wait for its end; a 3D probing routine's show as they come.
@@ -168,6 +193,7 @@ export class MakeraMeasurements {
     const measurement: ContactsMeasurement = {
       kind: "contacts",
       contacts: [...this.contacts],
+      times: [...this.times],
       ...this.started,
     }
     const current = this.touchIndex

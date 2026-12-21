@@ -1,4 +1,5 @@
-import { useEffect } from "react"
+import { collectSurvey } from "./survey"
+import { useEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
 import type { TFunction } from "i18next"
 import { toast } from "sonner"
@@ -41,7 +42,22 @@ function report(placement: ProbedPlacement, t: TFunction<"job">) {
 export function ProbedStockPlacer() {
   const { t } = useTranslation("job")
   const workspace = useWorkspaceStore()
-  const pending = pendingProbedCorners(useJobView(), placed)
+  const view = useJobView()
+  const saved = useRef<string | null>(null)
+  useEffect(() => {
+    if (view.kind !== "ended" || !view.session || saved.current === view.job.id)
+      return
+    const survey = collectSurvey(view)
+    if (!survey) return
+    saved.current = survey.run
+    const result = workspace.dispatch({
+      type: "plate.survey",
+      plateId: view.session.plate.id,
+      survey,
+    })
+    if (!result.ok) toast.error(result.error)
+  }, [view, workspace])
+  const pending = pendingProbedCorners(view, placed)
   useEffect(() => {
     const placements = placeProbedCorners(
       pending,

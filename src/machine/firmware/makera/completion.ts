@@ -73,7 +73,10 @@ export class MakeraCompletion implements CompletionTracker {
       resumedLine: this.resumedLine,
       wait: this.wait,
       faults: this.faults,
-      measurements: this.measured.list,
+      measurements:
+        isTerminalJobPhase(this.phase) && this.phase !== "completed"
+          ? this.measured.interrupted
+          : this.measured.list,
       overdue: this.overdue,
       error: this.error,
       // The done snapshot lasts a second once the rounded percentage reaches 100.

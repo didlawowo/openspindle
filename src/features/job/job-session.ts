@@ -13,6 +13,7 @@ import type { Tool } from "@/domain/tools/tool"
  */
 export type JobSession = {
   /** The RunRequest id, which the machine reports back as the job id. */
+  readonly surveySource?: "controller" | "simulator" | "unknown"
   readonly runId: string
   readonly plate: Plate
   /** How the plate showed at Run: its name, or its number then. */

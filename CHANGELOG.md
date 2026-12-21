@@ -4,6 +4,12 @@ Every notable change to OpenSpindle, newest first. The project follows
 [semantic versioning](https://semver.org/) and
 [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [0.14.0] — 2026-12-21
+
+### Features
+
+- *(simulator)* Replay adaptive bed probing offline in 3D (#110)
+
 ## [0.13.0] — 2026-12-20
 
 ### Features

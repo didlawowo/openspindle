@@ -63,6 +63,7 @@ export const Status = z.strictObject({
   state: z.enum(["offline", "blocked", "reviewable", "running", "ended"]),
   offer: Offer.nullable(),
   checking: calibration.optional(),
+  photoLink: z.strictObject({ id: z.uuid(), token: z.uuid() }).optional(),
   camera: CameraReport.optional(),
   simulator: z.literal(true).optional(),
   photoToken: z.uuid().optional(),
@@ -72,6 +73,7 @@ export const Status = z.strictObject({
   motionAuthorized: z.literal(false),
 })
 export const Proposal = z.strictObject({
+  photoId: z.uuid().optional(),
   calibration: calibration.optional(),
   contour: z.literal(true).optional(),
   photo: z.literal(true).optional(),

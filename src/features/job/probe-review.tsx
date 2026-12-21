@@ -74,6 +74,7 @@ export function useProbeReview(
       ),
     [plates]
   )
+  const setup = fingerprint(JSON.stringify([frame, program, plate?.id]))
   const position = JSON.stringify([
     snapshot.telemetry?.machine,
     snapshot.telemetry?.workOrigin,
@@ -155,6 +156,9 @@ export function useProbeReview(
       state,
       reason,
       checking: pending?.calibration,
+      ...(camera.discovery && camera.link?.setup === setup && !pending
+        ? { photoLink: { id: camera.link.id, token: camera.link.token } }
+        : {}),
       photoAvailable: canPhotograph(),
       ...(!pending && canPhotograph() && state === "blocked"
         ? { photoToken: token }
@@ -261,7 +265,7 @@ export function useProbeReview(
       calibration: proposal.calibration,
     }
   }
-  const latest = useRef<ProbeProposal | null>(null)
+  const latest = useRef<typeof pending>(null)
   useEffect(() => {
     latest.current = ready() ? proposal : null
     return () => {
@@ -333,7 +337,8 @@ export function useProbeReview(
                 )
                   return
                 consumed.current = proposal.id
-                void photo.capture().finally(dismiss)
+                const link = { id: proposal.id, token: proposal.token, setup }
+                void photo.capture(link).finally(dismiss)
               }}
             >
               {photo.shooting

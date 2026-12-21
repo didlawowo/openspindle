@@ -48,6 +48,7 @@ export function useCameraSurvey(base: JobSubject | null, idle: boolean) {
       : undefined
   return {
     discovery,
+    link: info?.link,
     base,
     pending,
     setPending,

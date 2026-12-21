@@ -3,13 +3,15 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 import {
+  localReferences,
   readReceipt,
   readStatus,
   requestReview,
 } from "../../../electron/main/probe-files.ts"
 import { envelope } from "./envelope.ts"
 
-// Exactly one proposal. Polling observes the receipt, never the machine.
+// A single request for each local review. Only an observation tagged by the
+// approved photo request and the same setup may advance to the second review.
 // A resumed call cannot request a replacement even if the ID is unknown.
 export async function scanBed(
   id: string | undefined,
@@ -17,13 +19,49 @@ export async function scanBed(
   signal: AbortSignal
 ) {
   signal.throwIfAborted()
+  const deadline = Date.now() + seconds * 1000
   if (!id) {
-    const status = readStatus()
+    let status = readStatus()
+    let photoId: string | undefined
+    if (
+      !status.discovery &&
+      status.state === "reviewable" &&
+      status.offer &&
+      status.photoAvailable &&
+      seconds > 0
+    ) {
+      const initial = localReferences(status)
+      const photo = requestReview(status.offer.token, "photo")
+      photoId = photo.id
+      for (;;) {
+        await sleep(500, undefined, { signal })
+        if (Date.now() >= deadline || Date.now() - photo.at >= 120000)
+          return { state: "photo_timeout", photoId }
+        status = readStatus()
+        if (
+          status.state === "offline" ||
+          status.state === "running" ||
+          status.state === "ended"
+        )
+          return { state: "interrupted", photoId }
+        if (status.discovery) break
+      }
+      if (
+        status.photoLink?.id !== photoId ||
+        status.photoLink.token !== photo.token ||
+        status.discovery.at < photo.at
+      )
+        return { state: "different_capture", photoId }
+      if (!status.offer || !status.camera)
+        return { state: "no_safe_offer", photoId }
+      if (localReferences(status, photoId).digest !== initial.digest)
+        return { state: "calibration_changed", photoId }
+    }
     if (!status.camera || !status.discovery || !status.offer)
       return { state: "needs_local_photo_or_setup", reason: status.reason }
-    id = requestReview(status.offer.token, "scan").id
+    signal.throwIfAborted()
+    id = requestReview(status.offer.token, "scan", photoId).id
   }
-  const deadline = Date.now() + seconds * 1000
   for (;;) {
     signal.throwIfAborted()
     try {

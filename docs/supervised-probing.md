@@ -71,3 +71,20 @@ The offline camera test uses three projected simulator views and replays the com
 ## Preview candidate points
 
 After a fresh observation, `preview_exploration` takes no arguments. It reports hypothetical first surface points or a rejection reason per candidate, using the [simulator assumptions](scan-replay.md#camera-guided-sparse-replay). When opposite edges show consistent parallax, the optional `opticalZ` interval narrows the virtual search. This interval is an image estimate with no metrological guarantee. The output is read-only and has no path to Job execution. No dimensions are requested. The actual probe, stock height, fixtures, registration and machine travel remain unverified. Never copy these positions into a controller program. Only the simulator server exposes `explore_capture`.
+
+## One MCP call with local calibration
+
+Use `scan_bed({})` on the supervised server with the rectangular Outside corner setup above. Remain at the machine. The operator owns both starts. The model cannot submit a calibration, choose coordinates or approve motion.
+
+Before the capture, with Job reviewable and the same private environment, bind independently measured references using `node tools/z1-simulator/scan/bind-calibration.ts /absolute/path/measurements.json`. This utility only writes the local profile for the current offer. Keep the original file outside the MCP client's reach. Supply a JSON object with these fields.
+
+- `source` is `controller` or `simulator`. Set `checkedAt` to the actual measurement time in Unix milliseconds. References expire after 30 minutes. Recalibrate after any change of setup, orientation, camera, tool or incident.
+- `probeInspected` and `signalTransitionChecked` must both be true following the independent checks above. Record `orientation` in degrees from 0 inclusive to 360 exclusive. Verify it manually against the displayed value. There is no orientation sensor check.
+- `ring` is the reference bore diameter in mm. Supply 3 to 10 `spans` pairs [X, Y] of measured ball-centre travel between opposite internal touches in mm. The mean diameter per axis is the bore minus the span. Spread above 0.05 mm or deviation from nominal above 0.1 mm blocks the request. Corrections affect reported XY only.
+- `marks` contains five objects with `image` and `bed` pairs [X, Y] in bed mm after optical rectification. Use four surrounding marks in separate quadrants and an independent centre check. Each outer mark must be at least 20 mm away on each axis from the centre. Cover all approach points. The translation and maximum residual bound camera disagreement. Residual above 0.5 mm, total above 1 mm or combined edge disagreement above 4 mm per axis blocks the scan. These are rejection thresholds, not accuracy guarantees. No movement coordinates are corrected.
+
+If a fresh capture is missing, approve photography in Job after checking its travel. The service waits up to two minutes for the matching capture. An existing fresh capture requires measurements made before that capture and bound to the current offer. Check the four approaches, read the resting switch, confirm locally and press Run. A changed or expired calibration invalidates the review. The native cycle takes 24 contacts and resets work XYZ four times. Only a completed consistent receipt produces a temporary wireframe GLB. Unknown stock, multiple blanks, openings and obstacles are excluded from this physical cycle.
+
+`waitSeconds` sets the total wait (default 300, maximum 600). Zero skips requesting a missing photo and can still post a review for an existing capture. On `no_receipt`, inspect Job and pass the returned `id` to `scan_bed` for read-only retrieval. A timeout or client disconnect does not cancel Job. Never resubmit or fall back to another cycle automatically.
+
+On the separate workshop simulator server, the same empty call explores three virtual blanks and their openings without a physical connection.

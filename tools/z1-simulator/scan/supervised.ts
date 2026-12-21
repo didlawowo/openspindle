@@ -45,15 +45,15 @@ server.registerTool(
   "scan_bed",
   {
     description:
-      "Request one calibrated exterior scan of the selected rectangular blank after a local bed photo. Requires local signal check, review and Run. Four native corner cycles reset work XYZ four times. Supply an existing id to read only. Never retry a missing receipt or switch to another cycle.",
+      "Request a moving bed photo if needed and a calibrated exterior scan of the selected rectangular blank. Each stage requires a separate local start. Requires local signal check, review and Run. Four native corner cycles reset work XYZ four times. Supply an existing id to read only. Never retry a missing receipt or switch to another cycle.",
     inputSchema: z.strictObject({
       id: z.uuid().optional(),
-      waitSeconds: z.int().min(0).max(600).default(20),
+      waitSeconds: z.int().min(0).max(600).default(300),
     }),
   },
-  async ({ id, waitSeconds }, { signal }) => {
+  async ({ id, waitSeconds }, { mcpReq }) => {
     try {
-      const result = await scanBed(id, waitSeconds, signal)
+      const result = await scanBed(id, waitSeconds, mcpReq.signal)
       return answer(() => result, "Invalid scan response")
     } catch {
       const text = "Inspect Job and local calibration. Do not retry."

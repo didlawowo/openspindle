@@ -27,29 +27,24 @@ export function calibrationDigest(raw: unknown) {
 
 // Translation of already rectified bed coordinates. Four perimeter marks
 // and an independent centre check. Never transform movement coordinates.
-export function calibrate(raw: unknown, status: ProbeStatus) {
+export function references(
+  raw: unknown,
+  status: ProbeStatus,
+  photoId?: string
+) {
   const data = input.parse(raw)
-  const { camera, discovery, offer } = status
+  const { offer, photoLink } = status
+  const token =
+    photoId && photoLink?.id === photoId ? photoLink.token : offer?.token
   const age = Date.now() - data.checkedAt
   if (
     !offer ||
-    !camera ||
-    !discovery ||
-    discovery.at !== camera.at ||
-    camera.stocks !== 1 ||
-    camera.obstacles !== 0 ||
-    discovery.blanks.length !== 1 ||
-    discovery.obstacles.length ||
-    data.token !== offer.token ||
+    data.token !== token ||
     data.source !== (status.simulator ? "simulator" : "controller") ||
     age < 0 ||
-    age > 1800000 ||
-    data.checkedAt > camera.at
+    age > 1800000
   )
-    throw Error("Incompatible setup")
-  const blank = discovery.blanks[0]
-  if (blank.clipped || blank.openings.length) throw Error("Unknown interior")
-
+    throw Error("Invalid local calibration")
   const nominal = offer.diameter
   const { spans, ring, marks } = data
   const corners = marks.slice(0, 4)
@@ -79,6 +74,37 @@ export function calibrate(raw: unknown, status: ProbeStatus) {
   }
   const x = axis(0)
   const y = axis(1)
+  return {
+    corners,
+    checkedAt: data.checkedAt,
+    calibration: {
+      digest: calibrationDigest(data),
+      expires: data.checkedAt + 1800000,
+      orientation: data.orientation,
+      x,
+      y,
+    },
+  }
+}
+
+export function calibrate(raw: unknown, status: ProbeStatus, photoId?: string) {
+  const { camera, discovery, offer } = status
+  const { corners, checkedAt, calibration } = references(raw, status, photoId)
+  const { x, y } = calibration
+  if (
+    !offer ||
+    !camera ||
+    !discovery ||
+    discovery.at !== camera.at ||
+    camera.stocks !== 1 ||
+    camera.obstacles !== 0 ||
+    discovery.blanks.length !== 1 ||
+    discovery.obstacles.length ||
+    checkedAt > camera.at
+  )
+    throw Error("Incompatible setup")
+  const blank = discovery.blanks[0]
+  if (blank.clipped || blank.openings.length) throw Error("Unknown interior")
   const error = camera.edgeError
   if (
     !error ||
@@ -95,11 +121,5 @@ export function calibrate(raw: unknown, status: ProbeStatus) {
         throw Error("Outside camera references")
     }
   }
-  return {
-    digest: calibrationDigest(data),
-    expires: data.checkedAt + 1800000,
-    orientation: data.orientation,
-    x,
-    y,
-  }
+  return calibration
 }

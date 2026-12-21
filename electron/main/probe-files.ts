@@ -1,5 +1,5 @@
 /** Shared by Electron main and the local stdio server. No renderer import. */
-import { calibrate, calibrationDigest } from "./scan-calibration.ts"
+import { calibrate, calibrationDigest, references } from "./scan-calibration.ts"
 import { randomUUID } from "node:crypto"
 import {
   lstatSync,
@@ -70,9 +70,32 @@ export function readStatus() {
     delete status.discovery
   return status
 }
+// Local operator utility only. Never expose calibration writes via MCP.
+export function bindCalibration(raw: unknown) {
+  const status = readStatus()
+  if (
+    !status.offer ||
+    status.state !== "reviewable" ||
+    !raw ||
+    typeof raw !== "object" ||
+    Array.isArray(raw) ||
+    "token" in raw
+  )
+    throw Error("Review setup and supply unbound local measurements")
+  const data = { ...raw, token: status.offer.token }
+  const { calibration } = references(data, status)
+  publish("calibration.json", data)
+  return calibration
+}
+
+export function localReferences(status: ProbeStatus, photoId?: string) {
+  return references(read("calibration.json"), status, photoId).calibration
+}
+
 export function requestReview(
   token: string,
-  mode: "corner" | "contour" | "photo" | "scan" = "corner"
+  mode: "corner" | "contour" | "photo" | "scan" = "corner",
+  photoId?: string
 ) {
   const status = readStatus()
   const contour = mode === "contour" || mode === "scan"
@@ -95,10 +118,14 @@ export function requestReview(
       Date.now() - status.camera.at >= REVIEW_MS)
   )
     throw Error("No fresh camera survey")
+  if (photoId && status.photoLink?.id !== photoId)
+    throw Error("Different capture")
   const calibration =
-    mode === "scan" ? calibrate(read("calibration.json"), status) : undefined
+    mode === "scan"
+      ? calibrate(read("calibration.json"), status, photoId)
+      : undefined
   const proposal = Proposal.parse({
-    ...(calibration ? { calibration } : {}),
+    ...(calibration ? { calibration, photoId } : {}),
     id: randomUUID(),
     token,
     at: Date.now(),
@@ -129,7 +156,11 @@ export function syncReview(status: ProbeStatus) {
     try {
       const proposal = Proposal.parse(read(token + ".request"))
       if (proposal.calibration) {
-        const actual = calibrate(read("calibration.json"), status)
+        const actual = calibrate(
+          read("calibration.json"),
+          status,
+          proposal.photoId
+        )
         if (
           !proposal.contour ||
           proposal.photo ||

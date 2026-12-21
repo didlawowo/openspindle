@@ -5,7 +5,10 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { createInterface } from "node:readline"
 import { test } from "node:test"
-import { syncReview } from "../../../electron/main/probe-files.ts"
+import {
+  bindCalibration,
+  syncReview,
+} from "../../../electron/main/probe-files.ts"
 import { Status } from "../../../src/platform/contract/probe-review.ts"
 import { validateGlb } from "../../../src/formats/models/glb.ts"
 import { scanBed } from "./scan-bed.ts"
@@ -90,6 +93,11 @@ test("Only a local calibration can stage the four-corner Job", async (t) => {
   await assert.rejects(request)
   save({ ...raw, token: crypto.randomUUID() })
   await assert.rejects(request)
+  save({
+    ...raw,
+    marks: raw.marks.map((m, i) => (i === 4 ? { ...m, image: [82, 80] } : m)),
+  })
+  await assert.rejects(request)
   save(raw)
   const result = await request()
   assert.equal(result.state, "no_receipt")
@@ -100,6 +108,39 @@ test("Only a local calibration can stage the four-corner Job", async (t) => {
   await assert.rejects(request)
   save({ ...raw, orientation: 180 })
   assert.throws(() => syncReview({ ...status, checking: proposal.calibration }))
+
+  const initial = {
+    ...status,
+    at: Date.now(),
+    offer: { ...status.offer!, token: crypto.randomUUID() },
+    photoAvailable: true,
+    discovery: undefined,
+    camera: undefined,
+  }
+  syncReview(initial)
+  const { token: previous, ...measurements } = raw
+  assert.notEqual(previous, initial.offer.token)
+  bindCalibration(measurements)
+  const scan = scanBed(undefined, 2, signal)
+  const photo = syncReview(initial).proposal!
+  assert.equal(photo.photo, true)
+  const capturedAt = Date.now()
+  const fresh = {
+    ...status,
+    at: capturedAt,
+    camera: { ...status.camera!, at: capturedAt },
+    discovery: { ...status.discovery!, at: capturedAt },
+    photoLink: { token: initial.offer.token, id: photo.id },
+    offer: { ...initial.offer, token: crypto.randomUUID() },
+  }
+  syncReview(fresh)
+  const final = await scan
+  const second = syncReview({ ...fresh, at: Date.now() }).proposal
+  assert.ok(second?.calibration)
+  assert.equal(second.photoId, photo.id)
+  assert.ok("id" in final && final.id === second.id)
+  assert.equal(final.state, "no_receipt")
+  assert.equal((await scanBed(second.id, 0, signal)).state, "no_receipt")
 })
 
 test("scan_bed over stdio explores the three virtual blanks", async (t) => {
@@ -114,7 +155,11 @@ test("scan_bed over stdio explores the three virtual blanks", async (t) => {
   async function rpc(method: string, params: object, id?: number) {
     const body = JSON.stringify({ jsonrpc: "2.0", id, method, params })
     child.stdin.write(body + "\n")
-    if (id) return JSON.parse((await lines.next()).value)
+    if (id) {
+      const line = await lines.next()
+      assert.ok(!line.done)
+      return JSON.parse(line.value)
+    }
   }
   await rpc(
     "initialize",

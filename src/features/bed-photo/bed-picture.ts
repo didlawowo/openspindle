@@ -9,6 +9,7 @@ import type { MachineCamera } from "@/domain/fixtures/fixture-kit"
 export type FoundOnBed = {
   readonly evidence?: {
     discovery?: ReturnType<typeof discoverBed>
+    link?: { id: string; token: string; setup: string }
     at: number
     connection: string
     clamps: readonly ClampMatch[]

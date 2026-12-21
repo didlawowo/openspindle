@@ -107,7 +107,8 @@ export function usePhotographBed() {
     return error instanceof Error ? error.message : String(error)
   }
 
-  const shoot = async () => {
+  type Link = { id: string; token: string; setup: string }
+  const shoot = async (link?: Link) => {
     if (!plate || !kit || !camera || !limits) return
     const place = (snapshot: MachineSnapshot) => {
       if (snapshot.connection.id !== connection.id)
@@ -188,6 +189,7 @@ export function usePhotographBed() {
       let evidence:
         | {
             discovery?: ReturnType<typeof discoverBed>
+            link?: Link
             at: number
             connection: string
             clamps: ReturnType<typeof clampMatches>
@@ -226,6 +228,7 @@ export function usePhotographBed() {
           (await machine.snapshot()).connection.id === connection.id
         )
           evidence = {
+            link,
             at: started,
             connection: connection.id,
             clamps,

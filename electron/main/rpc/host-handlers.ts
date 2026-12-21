@@ -1,3 +1,4 @@
+import { syncReview, saveReceipt } from "../probe-files"
 import type { Handlers } from "@openspindle/rpc"
 import type { HostContract } from "../../../src/platform/contract/host-contract"
 import type { FileService } from "../services/file-service"
@@ -44,6 +45,8 @@ export function createHostHandlers(
   } = services
   return {
     methods: {
+      "probe.sync": (status) => syncReview(status),
+      "probe.result": (value) => saveReceipt(value),
       "files.open": ({ kind }) => files.open(kind),
       "files.save": (request) => files.save(request),
       "files.linkedStatus": (request) => files.linkedStatus(request),

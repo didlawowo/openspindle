@@ -1,4 +1,17 @@
 export const enJob = {
+  supervision: {
+    title: "MCP · supervised probe",
+    warning:
+      "Six touches replace work XYZ. Check probe integrity, signal transition, prior alarm cause, homing, support, tool setter, cable, fixtures and the entire displayed path before Run.",
+    geometry:
+      "{{corner}} · start machine XY {{x}} / {{y}} mm · searches {{dx}} / {{dy}} mm · depth {{z}} mm",
+    read: "Read the resting probe signal",
+    confirm: "I verified the probe, references and path",
+    reject: "Dismiss request",
+    triggered: "Signal triggered or unavailable. Inspect the probe.",
+    blocked: "Verify the request and a fresh resting signal before Run.",
+    failed: "Probe bridge unavailable. Check the private directory.",
+  },
   status: {
     upNext: "Up next",
     running: "Running",

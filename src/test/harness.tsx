@@ -97,6 +97,10 @@ export function fakeHost(): Host {
       sendError: vi.fn(async () => {}),
       watchMainErrors: vi.fn(() => () => {}),
     },
+    probe: {
+      sync: async () => ({ enabled: false, proposal: null }),
+      result: async () => false,
+    },
     simulator: {
       status: vi.fn(async () => ({}) as never),
       update: vi.fn(async () => ({}) as never),

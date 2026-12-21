@@ -64,6 +64,10 @@ export async function connectElectronHost(
   })
   return {
     machine,
+    probe: {
+      sync: (status) => peer.call("probe.sync", status),
+      result: (value) => peer.call("probe.result", value),
+    },
     files: {
       open: (kind) => peer.call("files.open", { kind }),
       save: (request) => peer.call("files.save", request),

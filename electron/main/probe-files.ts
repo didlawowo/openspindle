@@ -1,0 +1,103 @@
+/** Shared by Electron main and the local stdio server. No renderer import. */
+import { randomUUID } from "node:crypto"
+import {
+  lstatSync,
+  openSync,
+  closeSync,
+  readFileSync,
+  writeFileSync,
+  renameSync,
+  constants,
+  fstatSync,
+} from "node:fs"
+import { join, isAbsolute } from "node:path"
+import {
+  Proposal,
+  Receipt,
+  Status,
+  FRESH,
+  REVIEW_MS,
+} from "../../src/platform/contract/probe-review.ts"
+import type {
+  ProbeStatus,
+  ProbeReceipt,
+} from "../../src/platform/contract/probe-review.ts"
+
+function directory() {
+  const path = process.env.OPENSPINDLE_PROBE_DIR
+  if (!path || !isAbsolute(path) || !process.getuid)
+    throw new Error("Private POSIX probe directory required")
+  const stat = lstatSync(path)
+  if (
+    !stat.isDirectory() ||
+    stat.uid !== process.getuid() ||
+    (stat.mode & 0o077) !== 0
+  )
+    throw new Error("Probe directory must be private and owner-only")
+  return path
+}
+function read(name: string): unknown {
+  const file = openSync(
+    join(directory(), name),
+    constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
+  )
+  try {
+    const stat = fstatSync(file)
+    if (!stat.isFile() || stat.size > 32768)
+      throw new Error("Invalid probe record")
+    return JSON.parse(readFileSync(file, "utf8"))
+  } finally {
+    closeSync(file)
+  }
+}
+function publish(name: string, record: unknown) {
+  const dir = directory()
+  const tmp = join(dir, randomUUID() + ".tmp")
+  writeFileSync(tmp, JSON.stringify(record), { flag: "wx", mode: 0o600 })
+  renameSync(tmp, join(dir, name))
+}
+export function readStatus() {
+  const status = Status.parse(read("status.json"))
+  const age = Date.now() - status.at
+  if (age < 0 || age > FRESH) throw new Error("Stale Job view")
+  return status
+}
+export function requestReview(token: string) {
+  const status = readStatus()
+  if (status.state !== "reviewable" || status.offer?.token !== token)
+    throw new Error("No matching reviewable operation")
+  const proposal = Proposal.parse({ id: randomUUID(), token, at: Date.now() })
+  writeFileSync(
+    join(directory(), token + ".request"),
+    JSON.stringify(proposal),
+    { flag: "wx", mode: 0o600 }
+  )
+  return proposal
+}
+export function syncReview(status: ProbeStatus) {
+  if (!process.env.OPENSPINDLE_PROBE_DIR)
+    return { enabled: false, proposal: null }
+  publish("status.json", status)
+  if (status.offer) {
+    try {
+      const proposal = Proposal.parse(read(status.offer.token + ".request"))
+      const age = Date.now() - proposal.at
+      if (proposal.token === status.offer.token && age >= 0 && age < REVIEW_MS)
+        return { enabled: true, proposal }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
+    }
+  }
+  return { enabled: true, proposal: null }
+}
+export function saveReceipt(value: ProbeReceipt) {
+  const receipt = Receipt.parse(value)
+  publish(receipt.id + ".result", receipt)
+  return true
+}
+export function readReceipt(id: string) {
+  const key = Proposal.shape.id.parse(id)
+  const receipt = Receipt.parse(read(key + ".result"))
+  if (receipt.id !== key) throw new Error("Wrong probe result")
+  return receipt
+}

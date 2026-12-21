@@ -138,3 +138,7 @@ After a job with a 3D origin operation ends in this window, its plate keeps the 
 - **Copy JSON** puts the current design and selected historical run on the clipboard, even if the run is absent. The design describes nominal boxes, local cut-outs and modelled fixtures on the bed. The report uses machine coordinates. Do not combine these frames or different setups without independent registration. Review the geometry before sharing. The app sends nothing to a model.
 
 An interrupted run can contain unassigned triggers, including a top contact before the first side search. Review the fault and inspect the probe before considering another run. A missing report does not mean the path was clear. This panel has no motion controls.
+
+## Supervised requests
+
+See [Supervised Z1 probe requests](supervised-probing.md) for local MCP setup, the motion-free review and the limits of four-corner reconstruction.

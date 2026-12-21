@@ -43,6 +43,7 @@ import type { ProgramCheck } from "./program-check"
 import { useCutPrediction } from "./use-cut-prediction"
 import { useJobTimeline } from "./use-job-timeline"
 import type { JobTimeline } from "./use-job-timeline"
+import { useProbeReview } from "./probe-review"
 import { useJobView } from "./use-job-view"
 
 /**
@@ -77,17 +78,21 @@ function JobPanel({
   const [keep, setKeep] = useState(false)
   const keepable =
     view.kind === "idle" && firstTool !== null && held === firstTool
+  const review = useProbeReview(subject, view, checklist, keepable && keep)
   const run: MachineAction = {
-    reason: checklist.blocker,
+    reason: checklist.blocker ?? review.reason,
     pending: runJob.pending,
     run: () => {
-      if (subject && checklist.ready)
-        runJob.start(
-          subject.plate,
-          subject.compiled,
-          library,
-          keepable && keep ? firstTool : null
-        )
+      if (!subject || !checklist.ready) return
+      const ticket = review.consume()
+      if (review.requested && !ticket) return
+      runJob.start(
+        subject.plate,
+        subject.compiled,
+        library,
+        keepable && keep ? firstTool : null,
+        ticket ?? undefined
+      )
     },
   }
   return (
@@ -110,6 +115,8 @@ function JobPanel({
       />
       <ScrollArea className="min-h-0 flex-1">
         <div className="flex flex-col gap-3 p-3">
+          {review.failed && <p role="alert">{t("supervision.failed")}</p>}
+          {review.panel}
           <JobSummary view={view} subject={subject} />
           <MachineDiagnosis />
           <RunStageList

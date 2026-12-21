@@ -1,0 +1,69 @@
+import { z } from "zod"
+
+/** Across the local MCP boundary only identifiers travel toward the app.
+ * Neither a coordinate nor a machine command can be requested. */
+const xy = z.tuple([z.number(), z.number()])
+const point = z.tuple([z.number(), z.number(), z.number()])
+export const Corner = z.enum([
+  "front-left",
+  "front-right",
+  "back-left",
+  "back-right",
+])
+export const Offer = z.strictObject({
+  token: z.uuid(),
+  corner: Corner,
+  start: xy,
+  distance: xy,
+  depth: z.number().positive(),
+  diameter: z.number().positive(),
+})
+export const Status = z.strictObject({
+  at: z.number(),
+  state: z.enum(["offline", "blocked", "reviewable", "running", "ended"]),
+  offer: Offer.nullable(),
+  reason: z.string().max(120),
+  motionAuthorized: z.literal(false),
+})
+export const Proposal = z.strictObject({
+  token: z.uuid(),
+  id: z.uuid(),
+  at: z.number(),
+})
+export const Receipt = z.strictObject({
+  id: z.uuid(),
+  run: z.uuid(),
+  source: z.literal("controller"),
+  plate: z.string().max(200),
+  connection: z.uuid(),
+  frame: z.string().max(200),
+  corner: Corner,
+  outcome: z.enum(["completed", "stopped", "failed", "lost", "unverified"]),
+  points: z.array(point).max(16),
+  times: z.array(z.number()).max(16),
+  measured: z
+    .strictObject({
+      xy,
+      height: z.number().positive(),
+      support: z.number(),
+      sensor: z.number(),
+      diameter: z.number().positive(),
+      tool: z.string().max(200),
+    })
+    .nullable(),
+})
+export type ProbeReceipt = z.infer<typeof Receipt>
+export type ProbeStatus = z.infer<typeof Status>
+export type ProbeProposal = z.infer<typeof Proposal>
+export const FRESH = 3500
+export const REVIEW_MS = 120000
+export const probeMethods = {
+  "probe.sync": {
+    params: Status,
+    result: z.strictObject({
+      enabled: z.boolean(),
+      proposal: Proposal.nullable(),
+    }),
+  },
+  "probe.result": { params: Receipt, result: z.boolean() },
+}

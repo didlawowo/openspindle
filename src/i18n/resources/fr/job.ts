@@ -1,6 +1,20 @@
 import type { UiResources } from "../en"
 
 export const frJob: UiResources["job"] = {
+  supervision: {
+    title: "MCP · palpage supervisé",
+    warning:
+      "Six contacts redéfinissent le zéro XYZ. Avant le départ, vérifier la sonde, la transition du signal, la cause des alarmes, les origines, le support, le capteur d’outil, le câble, les fixations et tout le trajet affiché.",
+    geometry:
+      "{{corner}} · départ machine XY {{x}} / {{y}} mm · recherches {{dx}} / {{dy}} mm · profondeur {{z}} mm",
+    read: "Lire le signal de sonde au repos",
+    confirm: "J’ai vérifié la sonde, les références et le trajet",
+    reject: "Écarter la demande",
+    triggered: "Signal actif ou indisponible. Contrôler la sonde.",
+    blocked:
+      "Vérifier la demande et relire le signal au repos avant le départ.",
+    failed: "Passerelle de palpage indisponible. Vérifier le dossier privé.",
+  },
   status: {
     upNext: "À suivre",
     running: "En cours",

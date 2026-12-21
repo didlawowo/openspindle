@@ -4,6 +4,12 @@ Every notable change to OpenSpindle, newest first. The project follows
 [semantic versioning](https://semver.org/) and
 [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [0.15.0] — 2026-12-21
+
+### Features
+
+- *(prepare)* Bed recognition reduces glare and compares stock colours with the bed (#109)
+
 ## [0.14.0] — 2026-12-21
 
 ### Features

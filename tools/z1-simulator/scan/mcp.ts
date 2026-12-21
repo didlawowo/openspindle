@@ -1,3 +1,5 @@
+import workshop from "./workshop-camera.json" with { type: "json" }
+import { Discovery } from "../../../src/platform/contract/probe-review.ts"
 /** Simulator-only stdio entry point. No serial, network, firmware or G-code interface. */
 import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -53,6 +55,29 @@ server.registerTool(
   ({ x, y }) => {
     const sample = sim.point(x, y)
     return reply({ sample, ...sim.status() }, sample.kind === "fault")
+  }
+)
+server.registerTool(
+  "explore_capture",
+  {
+    description:
+      "Fresh simulator only. Replay a simulated camera discovery against the matching hidden virtual bench. Two top checks per candidate before adaptive interior sampling. Omit discovery on workshop for the recorded virtual camera input. GLB is approximate and omits unresolved blanks. No hardware connection.",
+    inputSchema: z.strictObject({ discovery: Discovery.optional() }),
+  },
+  ({ discovery }) => {
+    if (!discovery && scene !== "workshop")
+      return reply({ reason: "Missing simulated camera discovery" }, true)
+    const { glb, ...result } = sim.capture(
+      discovery ?? Discovery.parse(workshop)
+    )
+    const model = glb
+      ? join(
+          mkdtempSync(join(tmpdir(), "openspindle-preview-")),
+          "projected.glb"
+        )
+      : null
+    if (glb && model) writeFileSync(model, glb, { flag: "wx", mode: 0o600 })
+    return reply({ ...result, model }, result.status === "stopped")
   }
 )
 server.registerTool(

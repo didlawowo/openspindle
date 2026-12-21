@@ -1,3 +1,6 @@
+import { session } from "./session.ts"
+import { explore } from "./exploration.ts"
+import workshop from "./workshop-camera.json" with { type: "json" }
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { mkdtempSync, rmSync } from "node:fs"
@@ -9,6 +12,7 @@ import {
   syncReview,
 } from "../../../electron/main/probe-files.ts"
 import {
+  Discovery,
   Status,
   REVIEW_MS,
 } from "../../../src/platform/contract/probe-review.ts"
@@ -51,4 +55,19 @@ test("A camera-only Job accepts one photo request and expires observations indep
   discovery.at -= REVIEW_MS
   syncReview({ ...status, discovery })
   assert.equal(readStatus().discovery, undefined)
+})
+
+test("Stop on disagreeing surface samples before any interior check", () => {
+  let count = 0
+  const result = explore(Discovery.parse(workshop), (x, y) => {
+    const height = ++count === 1 ? 6 : 5
+    return { x, y, height, kind: "contact", centre: [x, y, height + 2] }
+  })
+  assert.equal(count, 2)
+  assert.equal(result.status, "stopped")
+  assert.deepEqual(result.measured, [])
+  assert.equal(result.glb, undefined)
+  const sim = session("empty")
+  assert.equal(sim.capture(Discovery.parse(workshop)).samples.length, 1)
+  assert.throws(() => sim.point(20, 20))
 })

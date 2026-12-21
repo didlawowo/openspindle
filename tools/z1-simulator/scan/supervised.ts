@@ -1,3 +1,4 @@
+import { preview } from "./exploration.ts"
 import { detectGrid } from "./grid.ts"
 /** Separate entry point. The only write toward Job is an opaque request ID. */
 import { mkdtempSync, writeFileSync } from "node:fs"
@@ -51,6 +52,25 @@ server.registerTool(
       readStatus,
       "No fresh local Job view. Check the private directory and Job tab."
     )
+)
+server.registerTool(
+  "preview_exploration",
+  {
+    description:
+      "Read-only virtual bench preview of first surface checks for a fresh camera observation. Assumes 0–10 mm stock and synthetic tool geometry. Not machine positions or a clearance check. Never transfer to the controller.",
+    inputSchema: z.strictObject({}),
+  },
+  () =>
+    answer(() => {
+      const s = readStatus()
+      if (!s.discovery || (s.state !== "blocked" && s.state !== "reviewable"))
+        throw Error()
+      return {
+        at: s.discovery.at,
+        mode: "simulation-only",
+        ...preview(s.discovery),
+      }
+    }, "Missing or invalid observation. Inspect Job.")
 )
 server.registerTool(
   "explore_bed",

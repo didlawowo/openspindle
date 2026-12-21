@@ -1,3 +1,6 @@
+import workshop from "../../../tools/z1-simulator/scan/workshop-camera.json"
+import { validateGlb } from "@/formats/models/glb"
+import { session as scanSession } from "../../../tools/z1-simulator/scan/session"
 import { discoverBed } from "@/domain/fixtures/bed-discovery"
 import { detectGrid } from "../../../tools/z1-simulator/scan/grid"
 
@@ -290,3 +293,106 @@ test.each([165, 180])(
   },
   20000
 )
+
+function opticalCapture(blanks: NonNullable<PhotoScene["blanks"]>) {
+  const kit = kitForPlate(plate)
+  const camera = simulatedLens(kit.camera!)
+  const pictures = camera.stops!.map((y) =>
+    simulatedPhoto(camera, { stock: null, solids: [], blanks }, y)
+  )
+  const photos = pictures.map(({ width, height }, i) => ({
+    width,
+    height,
+    spindleY: camera.stops![i],
+  }))
+  const { min, max } = kit.bed.bounds
+  const area = { min: [min[0], min[1]], max: [max[0], max[1]] } as const
+  const mosaic = bedMosaic(camera, photos, area, 0.5)
+  const view = { area, mosaic, cell: 0.5 }
+  const objects = bedObjects(camera, photos, pictures, view, [])
+  const observed = discoverBed(
+    view,
+    objects,
+    [],
+    mosaicPixels(mosaic, pictures),
+    camera.position,
+    photos
+  )!
+  return {
+    ...observed,
+    at: Date.now(),
+    origin: [-190, -190] as [number, number],
+  }
+}
+test("camera-only exploration of two unknown blanks on the contact simulator", () => {
+  const blanks: NonNullable<PhotoScene["blanks"]> = [
+    {
+      min: [25, 35, 0],
+      max: [90, 115, 6],
+      openings: [{ min: [45, 60, 0], max: [70, 85, 6] }],
+    },
+    { min: [110, 45, 0], max: [150, 105, 9], openings: [] },
+  ]
+  const capture = opticalCapture(blanks)
+  const blocked = scanSession("pair").capture({
+    ...capture,
+    obstacles: [{ min: [10, 23], max: [170, 28] }],
+  })
+  expect(blocked.status).toBe("blocked")
+  expect(blocked.samples).toHaveLength(0)
+  expect(blocked.glb).toBeUndefined()
+  const result = scanSession("pair").capture(capture)
+  expect(result.status).toBe("complete")
+  expect(result.measured.map((m) => m.height).sort()).toEqual([6, 9])
+  expect(result.measured.flatMap((m) => m.features)).toEqual([
+    { opening: 1, kind: "through", depth: 6 },
+  ])
+  expect(result.samples).toHaveLength(5)
+  validateGlb(result.glb!, 8000000)
+  for (const fault of ["alarm", "missing", "drift"] as const) {
+    const sim = scanSession("pair", fault)
+    const failed = sim.capture(capture)
+    expect(failed.status).toBe("stopped")
+    expect(failed.samples).toHaveLength(2)
+    expect(failed.measured).toEqual([])
+    expect(failed.glb).toBeUndefined()
+    expect(() => sim.point(50, 50)).toThrow()
+  }
+}, 20000)
+
+test("camera-only workshop checks the floor before classifying a pocket", () => {
+  const capture = opticalCapture([
+    {
+      min: [25, 35, 0],
+      max: [90, 115, 6],
+      openings: [{ min: [45, 60, 0], max: [70, 85, 6] }],
+    },
+    {
+      min: [105, 25, 0],
+      max: [160, 95, 9],
+      openings: [{ min: [120, 45, 4], max: [145, 75, 9] }],
+    },
+    {
+      min: [20, 125, 0],
+      max: [75, 160, 7],
+      openings: [{ min: [35, 135, 0], max: [60, 150, 7] }],
+    },
+  ])
+  const result = scanSession("workshop").capture(capture)
+  expect({ ...capture, at: 0 }).toEqual(workshop)
+  expect(result.status).toBe("partial")
+  expect(result.samples).toHaveLength(6)
+  expect(result.plan.candidates[0].points).toEqual([])
+  expect(result.measured.map((m) => m.height)).toEqual([6, 9])
+  expect(result.measured[0].features[0]).toEqual({
+    opening: 1,
+    kind: "through",
+    depth: 6,
+  })
+  expect(result.measured.flatMap((m) => m.features)).toContainEqual({
+    opening: 1,
+    kind: "blind",
+    depth: 5,
+  })
+  validateGlb(result.glb!, 8000000)
+}, 20000)

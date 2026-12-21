@@ -133,10 +133,10 @@ export function cameraSurvey(
     )
   })
   if (matches.length !== 1 || !capture.discovery) return null
-  const index = objects
+  const candidateIndex = objects
     .filter((o) => o.kind === "stock" && o.cells.length)
     .indexOf(matches[0])
-  const candidate = capture.discovery.blanks.at(index)
+  const candidate = capture.discovery.blanks.at(candidateIndex)
   if (!candidate || candidate.clipped || candidate.openings.length) return null
   for (const o of objects)
     if (

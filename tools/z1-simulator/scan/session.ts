@@ -1,3 +1,5 @@
+import { explore } from "./exploration.ts"
+import type { BedDiscovery } from "../../../src/platform/contract/probe-review.ts"
 import { refine, corrected } from "./refine.ts"
 import { profile } from "./scenes.ts"
 import { bench, field } from "./bench.ts"
@@ -117,5 +119,12 @@ export function session(scene: SceneId, fault?: Fault) {
       glb,
     }
   }
-  return { point, scan, status: () => ({ remaining, stopped }) }
+  function capture(d: BedDiscovery) {
+    if (stopped || remaining !== 10000)
+      throw Error("Fresh simulator session required")
+    const result = explore(d, point)
+    if ("reason" in result) stopped = result.reason
+    return result
+  }
+  return { point, scan, capture, status: () => ({ remaining, stopped }) }
 }

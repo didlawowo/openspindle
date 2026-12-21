@@ -351,7 +351,7 @@ export function useProbeReview(
                 {pending.calibration.y.diameter.toFixed(3)} mm ·{" "}
                 {pending.calibration.orientation}°
               </p>
-            )
+            )}
             {proposal && plan ? (
               <>
                 {(pending.contour ? survey?.report.plans : [plan])?.map(

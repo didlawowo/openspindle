@@ -174,7 +174,7 @@ test("Three simulated views, four compiled outside corners, 24 firmware contacts
       probeInspected: true,
       signalTransitionChecked: true,
       ring: 20,
-      spans: Array(3).fill([18.02, 17.98]),
+      spans: Array.from({ length: 3 }, () => [18.02, 17.98]),
       marks,
     },
     {

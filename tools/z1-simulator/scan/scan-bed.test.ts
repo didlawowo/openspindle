@@ -38,7 +38,7 @@ test("Only a local calibration can stage the four-corner Job", async (t) => {
       at,
       stocks: 1,
       obstacles: 0,
-      plans: Array(4).fill(step),
+      plans: Array.from({ length: 4 }, () => step),
       edgeError: [1, 1],
     },
     discovery: {
@@ -71,7 +71,7 @@ test("Only a local calibration can stage the four-corner Job", async (t) => {
     probeInspected: true,
     signalTransitionChecked: true,
     ring: 20,
-    spans: Array(3).fill([18, 18]),
+    spans: Array.from({ length: 3 }, () => [18, 18]),
     marks: [
       [0, 0],
       [160, 0],

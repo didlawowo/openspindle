@@ -358,6 +358,7 @@ test("camera-only exploration of two unknown blanks on the contact simulator", (
     expect(failed.status).toBe("stopped")
     expect(failed.samples).toHaveLength(2)
     expect(failed.measured).toEqual([])
+    expect(failed.modeled).toEqual([])
     expect(failed.glb).toBeUndefined()
     expect(() => sim.point(50, 50)).toThrow()
   }

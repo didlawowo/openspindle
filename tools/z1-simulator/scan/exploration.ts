@@ -188,6 +188,7 @@ export function explore(
     samples,
     plan,
     measured: [],
+    modeled: [],
     glb: undefined,
   })
   function touch(p: XY) {

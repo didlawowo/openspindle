@@ -1,0 +1,100 @@
+/** Simulator-only stdio entry point. No serial, network, firmware or G-code interface. */
+import { mkdtempSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { McpServer } from "@modelcontextprotocol/server"
+import { StdioServerTransport } from "@modelcontextprotocol/server/stdio"
+import { z } from "zod"
+import { session } from "./session.ts"
+import { field } from "./bench.ts"
+
+const scene = z
+  .enum(["pair", "shifted", "empty"])
+  .parse(process.argv[2] ?? "pair")
+const fault = z
+  .enum(["alarm", "missing", "drift"])
+  .optional()
+  .parse(process.argv[3])
+const sim = session(scene, fault)
+const server = new McpServer({ name: "openspindle-sim", version: "1.0.0" })
+const coordinate = z.number().min(field.min).max(field.max)
+function reply(value: object, error = false) {
+  return {
+    isError: error,
+    content: [
+      {
+        type: "text" as const,
+        text: JSON.stringify({
+          source: "simulation",
+          motionAuthorized: false,
+          units: "mm",
+          ...value,
+        }),
+      },
+    ],
+  }
+}
+server.registerTool(
+  "probe_status",
+  {
+    description:
+      "Virtual bed XY bounds, remaining sample budget and latched faults. No hardware connection.",
+    inputSchema: z.strictObject({}),
+  },
+  () => reply({ ...sim.status(), field })
+)
+server.registerTool(
+  "probe_point",
+  {
+    description:
+      "Simulate one vertical touch at bed X,Y in mm. Returns height over the reference support or an exclusion.",
+    inputSchema: z.strictObject({ x: coordinate, y: coordinate }),
+  },
+  ({ x, y }) => {
+    const sample = sim.point(x, y)
+    return reply({ sample, ...sim.status() }, sample.kind === "fault")
+  }
+)
+server.registerTool(
+  "scan_stock",
+  {
+    description:
+      "Simulate a raster of vertical touches. Returns estimated stock bounds, openings, JSON evidence and local GLB path. Omit arguments for a 5 mm survey. Use 2.5 mm for finer sampling. Region edges in 0.5 mm increments, span divisible by pitch. Unknown cells are excluded. Never use as machining clearance.",
+    inputSchema: z.strictObject({
+      left: coordinate.default(10),
+      front: coordinate.default(10),
+      right: coordinate.default(170),
+      back: coordinate.default(170),
+      pitch: z.union([z.literal(5), z.literal(2.5)]).default(5),
+    }),
+  },
+  ({ left, front, right, back, pitch }) => {
+    const grid = {
+      left,
+      front,
+      pitch,
+      columns: (right - left) / pitch,
+      rows: (back - front) / pitch,
+    }
+    const result = sim.scan(grid)
+    const dir = mkdtempSync(join(tmpdir(), "openspindle-sim-"))
+    const evidence = join(dir, "survey.json")
+    const model = result.glb ? join(dir, "stock.glb") : null
+    const report = {
+      source: "simulation",
+      motionAuthorized: false,
+      units: "mm",
+      frame: "support",
+      grid,
+      summary: result.summary,
+      samples: result.samples,
+    }
+    writeFileSync(evidence, JSON.stringify(report), { flag: "wx" })
+    if (model && result.glb) writeFileSync(model, result.glb, { flag: "wx" })
+    return reply(
+      { ...result.summary, evidence, model },
+      result.summary.status === "stopped"
+    )
+  }
+)
+await server.connect(new StdioServerTransport())

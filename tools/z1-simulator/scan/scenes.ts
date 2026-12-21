@@ -18,7 +18,7 @@ export type Scene = {
 }
 
 const box = (name: string, min: Pose, max: Pose): Box => ({ name, min, max })
-const profile: Profile = {
+export const profile: Profile = {
   travel: box("Course", [0, 0, 1.1], [180, 180, 50]),
   start: [18, 18, 32],
   radius: 1,

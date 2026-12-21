@@ -1,3 +1,4 @@
+import type { BedDiscovery } from "@/platform/contract/probe-review"
 import { Store, useSelector } from "@tanstack/react-store"
 import { pinPlan } from "@/app/job/plan-store"
 import type { CompiledPlate } from "@/domain/compile/compile"
@@ -19,6 +20,7 @@ export type JobSession = {
     frame: string
     contour?: boolean
   }
+  readonly discovery?: BedDiscovery
   readonly surveySource?: "controller" | "simulator" | "unknown"
   readonly runId: string
   readonly plate: Plate

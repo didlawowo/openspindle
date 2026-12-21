@@ -1,3 +1,4 @@
+import type { discoverBed } from "@/domain/fixtures/bed-discovery"
 import type { ClampMatch } from "@/domain/fixtures/clamp-matching"
 import { createAtom, useSelector } from "@tanstack/react-store"
 import type { BedObject, BedView } from "@/domain/fixtures/bed-objects"
@@ -7,6 +8,7 @@ import type { MachineCamera } from "@/domain/fixtures/fixture-kit"
 /** What the photos of a picture show lying on the bed, and what found it there. */
 export type FoundOnBed = {
   readonly evidence?: {
+    discovery?: ReturnType<typeof discoverBed>
     at: number
     connection: string
     clamps: readonly ClampMatch[]

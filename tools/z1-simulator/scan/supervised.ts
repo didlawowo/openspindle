@@ -53,6 +53,28 @@ server.registerTool(
     )
 )
 server.registerTool(
+  "explore_bed",
+  {
+    description:
+      "Read fresh projected XY boxes of unknown blanks, contrasting interior regions and possible obstacles. IDs apply only to this capture. No dimensions required. Depth, clearance and material are unknown. Never use as motion targets.",
+    inputSchema: z.strictObject({}),
+  },
+  () =>
+    answer(() => {
+      const s = readStatus()
+      if (!s.discovery) throw Error()
+      const { at, blanks, obstacles } = s.discovery
+      return {
+        at,
+        blanks,
+        obstacles,
+        source: s.simulator ? "simulator" : "controller",
+        frame: "bed plane projection",
+        depth: null,
+      }
+    }, "No fresh observation. Inspect Job and request a supervised photo if available.")
+)
+server.registerTool(
   "request_corner_review",
   {
     description:
@@ -69,7 +91,7 @@ server.registerTool(
   "request_bed_photo",
   {
     description:
-      "Request local approval of a moving bed photo sequence. The operator checks clearance and starts in Job. Read probe_status for a fresh camera offer afterwards. Do not retry.",
+      "Use photoToken or offer.token to request local approval of a moving bed photo sequence. The operator checks clearance and starts in Job. Read explore_bed afterwards. Do not retry.",
     inputSchema: z.strictObject({ token: z.uuid() }),
   },
   ({ token }) =>
@@ -128,7 +150,7 @@ server.registerTool(
   "detect_stock",
   {
     description:
-      "Detect multiple blanks, through openings and blind pockets on an operator-shared completed height grid. Returns one estimated GLB, stock IDs and cavity depths. Never requests motion. Visualization only.",
+      "Detect multiple blanks, through openings and blind pockets on an operator-shared completed height grid. Returns one estimated GLB, stock IDs, cavity depths and optional camera matches in capture order. Null means unmatched. Never requests motion. Visualization only.",
     inputSchema: z.strictObject({ run: z.uuid() }),
   },
   ({ run }) =>

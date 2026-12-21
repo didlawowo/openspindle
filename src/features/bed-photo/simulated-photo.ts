@@ -9,7 +9,10 @@ import { holds, standsUnder } from "@/domain/fixtures/solids"
 import type { FirmwareSetup } from "@/domain/firmware/firmware-model"
 
 /** The same bed geometry as the firmware preview, before any move is sent. */
-export type PhotoScene = Pick<FirmwareSetup, "stock" | "solids">
+type Box = NonNullable<FirmwareSetup["stock"]>
+export type PhotoScene = Pick<FirmwareSetup, "stock" | "solids"> & {
+  blanks?: readonly (Box & { openings: readonly Box[] })[]
+}
 
 /**
  * The simulated lens has the kit's geometry, but even lighting: its empty bed and back wall
@@ -53,6 +56,21 @@ export function simulatedPhoto(
     covers: (point) => holds(solid, point),
     colour: FIXTURE,
   }))
+  for (const blank of scene.blanks ?? []) {
+    layers.push({
+      height: blank.max[2],
+      covers: (p) =>
+        standsUnder(blank, p) && !blank.openings.some((o) => standsUnder(o, p)),
+      colour: STOCK,
+    })
+    for (const o of blank.openings)
+      if (o.min[2] > 0)
+        layers.push({
+          height: o.min[2],
+          covers: (p) => standsUnder(o, p),
+          colour: [127, 82, 20, 255],
+        })
+  }
   const { stock } = scene
   if (stock)
     layers.push({

@@ -13,6 +13,9 @@ import { cornerPlan } from "./review"
 import { routineOf } from "./blocks"
 
 export type CaptureEvidence = {
+  discovery?: {
+    blanks: readonly { clipped: boolean; openings: readonly unknown[] }[]
+  } | null
   camera: MachineCamera
   photos: readonly BedPhoto[]
   view: BedView
@@ -129,7 +132,12 @@ export function cameraSurvey(
         tolerance
     )
   })
-  if (matches.length !== 1) return null
+  if (matches.length !== 1 || !capture.discovery) return null
+  const index = objects
+    .filter((o) => o.kind === "stock" && o.cells.length)
+    .indexOf(matches[0])
+  const candidate = capture.discovery.blanks.at(index)
+  if (!candidate || candidate.clipped || candidate.openings.length) return null
   for (const o of objects)
     if (
       o !== matches[0] &&

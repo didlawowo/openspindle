@@ -61,6 +61,12 @@ export function readStatus() {
   const status = Status.parse(read("status.json"))
   const age = Date.now() - status.at
   if (age < 0 || age > FRESH) throw new Error("Stale Job view")
+  if (
+    status.discovery &&
+    (Date.now() < status.discovery.at ||
+      Date.now() - status.discovery.at >= REVIEW_MS)
+  )
+    delete status.discovery
   return status
 }
 export function requestReview(
@@ -72,7 +78,14 @@ export function requestReview(
   if (mode === "photo" && !status.photoAvailable)
     throw Error("Camera not available")
   if (mode === "corner" && status.simulator) throw Error("Camera review only")
-  if (status.state !== "reviewable" || status.offer?.token !== token)
+  const photoOnly =
+    mode === "photo" &&
+    status.state === "blocked" &&
+    status.photoToken === token
+  if (
+    !photoOnly &&
+    (status.state !== "reviewable" || status.offer?.token !== token)
+  )
     throw new Error("No matching reviewable operation")
   if (
     contour &&
@@ -99,11 +112,17 @@ export function syncReview(status: ProbeStatus) {
   if (!process.env.OPENSPINDLE_PROBE_DIR)
     return { enabled: false, proposal: null }
   publish("status.json", status)
-  if (status.offer) {
+  const token = status.offer?.token ?? status.photoToken
+  if (token) {
     try {
-      const proposal = Proposal.parse(read(status.offer.token + ".request"))
+      const proposal = Proposal.parse(read(token + ".request"))
       const age = Date.now() - proposal.at
-      if (proposal.token === status.offer.token && age >= 0 && age < REVIEW_MS)
+      if (
+        proposal.token === token &&
+        (status.offer || (proposal.photo && !proposal.contour)) &&
+        age >= 0 &&
+        age < REVIEW_MS
+      )
         return { enabled: true, proposal }
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error

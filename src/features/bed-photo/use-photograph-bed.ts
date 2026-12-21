@@ -1,3 +1,4 @@
+import { discoverBed } from "@/domain/fixtures/bed-discovery"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { log } from "@/app/errors/log"
@@ -186,6 +187,7 @@ export function usePhotographBed() {
       let objects: readonly BedObject[] = []
       let evidence:
         | {
+            discovery?: ReturnType<typeof discoverBed>
             at: number
             connection: string
             clamps: ReturnType<typeof clampMatches>
@@ -223,7 +225,19 @@ export function usePhotographBed() {
           !stopRequested() &&
           (await machine.snapshot()).connection.id === connection.id
         )
-          evidence = { at: started, connection: connection.id, clamps }
+          evidence = {
+            at: started,
+            connection: connection.id,
+            clamps,
+            discovery: discoverBed(
+              view,
+              objects,
+              clamps,
+              plane.pixels,
+              frames.camera.position,
+              taken
+            ),
+          }
       } catch (error) {
         log.error("Finding what lies on the bed failed", error)
       }

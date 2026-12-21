@@ -25,12 +25,33 @@ export const CameraReport = z.strictObject({
   obstacles: z.int().nonnegative(),
   plans: z.array(Offer.omit({ token: true })).length(4),
 })
+const box = z.strictObject({ min: xy, max: xy, lensY: xy })
+export const Discovery = z
+  .strictObject({
+    at: z.number(),
+    origin: xy,
+    lens: z.tuple([z.number(), z.number().positive()]),
+    blanks: z
+      .array(
+        box.extend({
+          id: z.int().positive(),
+          clipped: z.boolean(),
+          openings: z.array(box).max(64),
+        })
+      )
+      .max(32),
+    obstacles: z.array(box.omit({ lensY: true })).max(64),
+  })
+  .refine((d) => d.blanks.reduce((n, b) => n + b.openings.length, 0) <= 64)
+export type BedDiscovery = z.infer<typeof Discovery>
 export const Status = z.strictObject({
   at: z.number(),
   state: z.enum(["offline", "blocked", "reviewable", "running", "ended"]),
   offer: Offer.nullable(),
   camera: CameraReport.optional(),
   simulator: z.literal(true).optional(),
+  photoToken: z.uuid().optional(),
+  discovery: Discovery.optional(),
   photoAvailable: z.boolean().optional(),
   reason: z.string().max(120),
   motionAuthorized: z.literal(false),
@@ -78,6 +99,7 @@ export type ProbeProposal = z.infer<typeof Proposal>
 export const FRESH = 3500
 export const REVIEW_MS = 120000
 export const SharedGrid = z.strictObject({
+  discovery: Discovery.optional(),
   run: z.uuid(),
   source: z.enum(["controller", "simulator"]),
   grid: GridMeasurementSchema.refine(

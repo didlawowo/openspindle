@@ -1,3 +1,9 @@
+import { discoverBed } from "@/domain/fixtures/bed-discovery"
+import { detectGrid } from "../../../tools/z1-simulator/scan/grid"
+
+import { standsUnder } from "@/domain/fixtures/solids"
+import type { PhotoScene } from "./simulated-photo"
+
 import { test, expect } from "vitest"
 import { cameraSurvey } from "@/domain/fixtures/makera-z1/3d-probe/camera"
 import { probe3dMachineZ } from "@/domain/fixtures/makera-z1/tool-setter"
@@ -19,7 +25,7 @@ import { collectSurvey } from "@/features/job/survey"
 import type { JobViewOf } from "@/features/job/job-view"
 import { simulateCorners } from "../../../tools/z1-simulator/scan/corners"
 import { envelope } from "../../../tools/z1-simulator/scan/envelope"
-import { Receipt } from "@/platform/contract/probe-review"
+import { Receipt, SharedGrid } from "@/platform/contract/probe-review"
 import type { Stock } from "@/domain/stock/stock"
 import type { Solid } from "@/domain/fixtures/solids"
 
@@ -104,6 +110,14 @@ function photograph(solids: Solid[]) {
     view,
     objects,
     clamps,
+    discovery: discoverBed(
+      view,
+      objects,
+      clamps,
+      mosaicPixels(mosaic, pictures),
+      camera.position,
+      photos
+    ),
     deviceId,
     connection,
     at: Date.now(),
@@ -113,6 +127,12 @@ test("Three simulated views, four compiled outside corners, 24 firmware contacts
   const capture = photograph([])
   const survey = cameraSurvey(plate, [plate], [probe], capture)!
   expect(survey.report.plans).toHaveLength(4)
+  expect(
+    cameraSurvey(plate, [plate], [probe], {
+      ...capture,
+      discovery: { blanks: [{ clipped: false, openings: [{}] }] },
+    })
+  ).toBeNull()
   expect(
     cameraSurvey(plate, [plate], [probe], {
       ...capture,
@@ -174,3 +194,99 @@ test("A neighbouring fixture visible in the camera vetoes the batch", () => {
   expect(capture.objects.length).toBeGreaterThan(1)
   expect(cameraSurvey(plate, [plate], [probe], capture)).toBeNull()
 }, 20000)
+
+test.each([165, 180])(
+  "unknown stock: project camera islands and compare grid at right edge %i",
+  (edge) => {
+    const blanks: NonNullable<PhotoScene["blanks"]> = [
+      {
+        min: [20, 30, 0],
+        max: [80, 100, 5],
+        openings: [{ min: [35, 50, 0], max: [55, 70, 5] }],
+      },
+      {
+        min: [115, 40, 0],
+        max: [edge, 110, 7],
+        openings: [{ min: [130, 65, 3], max: [150, 85, 7] }],
+      },
+    ]
+    const kit = kitForPlate(plate)
+    const camera = simulatedLens(kit.camera!)
+    const pictures = camera.stops!.map((y) =>
+      simulatedPhoto(camera, { stock: null, solids: [], blanks }, y)
+    )
+    const photos = pictures.map(({ width, height }, i) => ({
+      width,
+      height,
+      spindleY: camera.stops![i],
+    }))
+    const { min, max } = kit.bed.bounds
+    const area = { min: [min[0], min[1]], max: [max[0], max[1]] } as const
+    const mosaic = bedMosaic(camera, photos, area, 0.5)
+    const view = { area, mosaic, cell: 0.5 }
+    const objects = bedObjects(camera, photos, pictures, view, [])
+    const observed = discoverBed(
+      view,
+      objects,
+      [],
+      mosaicPixels(mosaic, pictures),
+      camera.position,
+      photos
+    )!
+    if (edge === 165)
+      expect(observed.blanks.map((b) => b.openings.length)).toEqual([1, 1])
+    const axis = (n: number) => Array.from({ length: n }, (_, i) => i * 5)
+    const xCoordinates = axis(39),
+      yCoordinates = axis(27).reverse()
+    const heights = yCoordinates.map((y) =>
+      xCoordinates.map((x) => {
+        const p = [x, y]
+        const b = blanks.find((v) => standsUnder(v, p))
+        return (
+          b?.openings.find((o) => standsUnder(o, p))?.min[2] ?? b?.max[2] ?? 0
+        )
+      })
+    )
+    const shared = SharedGrid.parse({
+      run: crypto.randomUUID(),
+      source: "simulator",
+      discovery: { ...observed, at: Date.now(), origin: [-190, -190] },
+      grid: {
+        kind: "grid",
+        range: 7,
+        line: null,
+        at: Date.now(),
+        status: "completed",
+        columns: 39,
+        rows: 27,
+        start: [-190, -190],
+        width: 190,
+        depth: 130,
+        xCoordinates,
+        yCoordinates,
+        heights,
+      },
+    })
+    const result = detectGrid(shared)
+
+    expect(result.glb).toBeDefined()
+    if (edge === 180) {
+      expect(result.photoMatches?.some((m) => m.stockId === null)).toBe(true)
+      expect(result.photoMatches?.some((m) => m.stockId === 1)).toBe(true)
+      return
+    }
+    expect(
+      result.photoMatches
+        ?.map((m) => [m.stockId, m.openings?.[0]?.kind, m.openings?.[0]?.depth])
+        .sort()
+    ).toEqual([
+      [1, "through", 5],
+      [2, "blind", 4],
+    ])
+    shared.grid.start[0] += 100
+    expect(
+      detectGrid(shared).photoMatches?.every((m) => m.stockId === null)
+    ).toBe(true)
+  },
+  20000
+)

@@ -3,7 +3,10 @@ import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { useWorkspace } from "@/app/workspace/workspace-context"
+import {
+  useSelectedPlate,
+  useWorkspace,
+} from "@/app/workspace/workspace-context"
 import { fingerprint } from "@/lib/fingerprint"
 import {
   cornerPlan,
@@ -43,7 +46,8 @@ export function useProbeReview(
   const [failed, setFailed] = useState(false)
   const consumed = useRef<string | null>(null)
   const syncTime = useRef(0)
-  const plate = subject?.plate
+  const selected = useSelectedPlate()
+  const plate = subject?.plate ?? selected
   const program = subject?.compiled.program.source
   const connection = snapshot.connection.id
   const idle = view.kind === "idle"
@@ -109,6 +113,16 @@ export function useProbeReview(
   }
   const simulator =
     !!snapshot.connection.device && isSimulator(snapshot.connection.device)
+  function canPhotograph() {
+    return !!(
+      plate &&
+      idle &&
+      !keep &&
+      !photo.reason &&
+      !photo.shooting &&
+      reviewable(snapshot, plate, Date.now(), simulator)
+    )
+  }
   function eligible() {
     return !!(
       plate &&
@@ -140,7 +154,18 @@ export function useProbeReview(
       at: Date.now(),
       state,
       reason,
-      photoAvailable: photo.reason === null && !photo.shooting,
+      photoAvailable: canPhotograph(),
+      ...(!pending && canPhotograph() && state === "blocked"
+        ? { photoToken: token }
+        : {}),
+      ...(camera.discovery &&
+      !pending &&
+      plate &&
+      reviewable(snapshot, plate, Date.now(), simulator) &&
+      Date.now() >= camera.discovery.at &&
+      Date.now() - camera.discovery.at < REVIEW_MS
+        ? { discovery: camera.discovery }
+        : {}),
       ...(simulator ? { simulator: true as const } : {}),
       ...(state === "reviewable" && survey && freshCamera()
         ? { camera: survey.report }
@@ -155,10 +180,17 @@ export function useProbeReview(
     async function poll() {
       try {
         const status = current.current
-        if (status.offer && Date.now() - status.at > FRESH) {
+        if (
+          (status.offer || status.photoToken || status.discovery) &&
+          Date.now() - status.at > FRESH
+        ) {
           status.state = "blocked"
           status.reason = "Refresh controller status"
           status.offer = null
+          delete status.photoToken
+          delete status.discovery
+          delete status.camera
+          status.photoAvailable = false
         }
         const reply = await host.probe.sync({ ...status, at: Date.now() })
         if (closed || !reply.enabled) return
@@ -167,7 +199,11 @@ export function useProbeReview(
         setFailed(false)
         if (
           reply.proposal &&
-          reply.proposal.token === current.current.offer?.token
+          reply.proposal.token ===
+            (current.current.offer?.token ??
+              (reply.proposal.photo && !reply.proposal.contour
+                ? current.current.photoToken
+                : undefined))
         ) {
           const incoming = reply.proposal
           if (consumed.current !== incoming.id)
@@ -250,8 +286,7 @@ export function useProbeReview(
             <Button
               variant="outline"
               disabled={
-                !photo.shooting &&
-                (!proposal || !eligible() || failed || !!photo.reason)
+                !photo.shooting && (!proposal || !canPhotograph() || failed)
               }
               onClick={() => {
                 if (photo.shooting) {
@@ -260,9 +295,8 @@ export function useProbeReview(
                 }
                 if (
                   !proposal ||
-                  !eligible() ||
+                  !canPhotograph() ||
                   failed ||
-                  photo.reason ||
                   consumed.current === proposal.id ||
                   Date.now() - proposal.at >= REVIEW_MS ||
                   Date.now() - syncTime.current >= FRESH
@@ -359,7 +393,12 @@ export function useProbeReview(
             variant="outline"
             onClick={() =>
               void host.probe
-                .grid({ run, source, grid })
+                .grid({
+                  run,
+                  source,
+                  grid,
+                  discovery: ended.session?.discovery,
+                })
                 .then(() => share(run))
                 .catch(() => toast.error(t("supervision.failed")))
             }
@@ -373,6 +412,14 @@ export function useProbeReview(
       </Card>
     ) : null
   return {
+    discovery: () =>
+      enabled &&
+      !failed &&
+      current.current.discovery &&
+      Date.now() - current.current.discovery.at < REVIEW_MS &&
+      Date.now() - current.current.at < FRESH
+        ? current.current.discovery
+        : undefined,
     panel: exportPanel ?? panel,
     requested: !!pending,
     consume,

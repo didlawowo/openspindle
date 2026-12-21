@@ -191,7 +191,8 @@ export function useRunJob() {
     compiled: CompiledPlate,
     library: readonly Tool[],
     keptTool: number | null = null,
-    supervised?: JobSession["supervised"]
+    supervised?: JobSession["supervised"],
+    discovery?: JobSession["discovery"]
   ) => {
     const label = plateLabel(plate, plateIndex(workspace.state, plate.id))
     // Planned from where the machine is, as it starts the program there with what it holds.
@@ -211,6 +212,7 @@ export function useRunJob() {
       jobSessionStore.actions.begin({
         ...session,
         surveySource: source(),
+        ...(discovery ? { discovery } : {}),
         ...(supervised ? { supervised } : {}),
       })
       run.mutate(

@@ -96,7 +96,8 @@ function JobPanel({
         subject.compiled,
         library,
         keepable && keep ? firstTool : null,
-        ticket ?? undefined
+        ticket ?? undefined,
+        review.discovery()
       )
     },
   }

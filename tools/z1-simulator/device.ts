@@ -53,6 +53,8 @@ export type TruthRecord = {
 }
 
 export type SimulatorOptions = {
+  /** In-process test bed. Vertical trigger Z at the actual machine XY. */
+  readonly probeSurface?: (x: number, y: number) => number
   readonly model: 3 | 4
   readonly atc: boolean
   readonly bedClean: boolean
@@ -1179,7 +1181,17 @@ export class SimulatedZ1 {
     // M480.n: the 3D probe's corner and centre routines, from where the probe is.
     if (/^M0*480\.\d+/.test(code)) {
       this.afterDrain((at) => {
-        this.runRoutine(originRoutine(code, [...this.mpos], this.stepMs), at)
+        const steps = originRoutine(
+          code,
+          [...this.mpos],
+          this.stepMs,
+          this.bed?.stock ?? undefined
+        )
+        if (!steps.length) {
+          this.halt(3, "ALARM: Probe fail")
+          return
+        }
+        this.runRoutine(steps, at)
         this.reply("ok")
       })
       return
@@ -1386,6 +1398,7 @@ export class SimulatedZ1 {
    * what carries it; before the app sends a bed, a default stock everywhere.
    */
   private surfaceAt(x: number, y: number): number {
+    if (this.options.probeSurface) return this.options.probeSurface(x, y)
     const [sx, sy] = this.sensor
     if (Math.hypot(x - sx, y - sy) <= SETTER_RADIUS) return sensorZ(this.tool)
     return toolMeetsZ(this.tool, this.bedSurfaceAt(x, y), sensorZ(this.tool))

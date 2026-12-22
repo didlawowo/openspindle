@@ -696,7 +696,10 @@ function majority(mask: Uint8Array, grid: Grid, reach: number): Uint8Array {
 }
 
 /** The mask's cells gathered by touching sides, each group in the order the cells are met. */
-function components(mask: Uint8Array, { columns, rows }: Grid): Uint32Array[] {
+export function components(
+  mask: Uint8Array,
+  { columns, rows }: Grid
+): Uint32Array[] {
   const seen = new Uint8Array(mask.length)
   const groups: Uint32Array[] = []
   for (let start = 0; start < mask.length; start++) {

@@ -1,4 +1,8 @@
-import { useEffect } from "react"
+import { useHost } from "@/platform/host-context"
+import { useMachineSnapshot } from "@/platform/machine"
+import { receipt } from "./probe-receipt"
+import { collectSurvey } from "./survey"
+import { useEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
 import type { TFunction } from "i18next"
 import { toast } from "sonner"
@@ -41,7 +45,30 @@ function report(placement: ProbedPlacement, t: TFunction<"job">) {
 export function ProbedStockPlacer() {
   const { t } = useTranslation("job")
   const workspace = useWorkspaceStore()
-  const pending = pendingProbedCorners(useJobView(), placed)
+  const view = useJobView()
+  const host = useHost()
+  const connection = useMachineSnapshot().connection.id
+  const saved = useRef<string | null>(null)
+  useEffect(() => {
+    if (view.kind !== "ended" || !view.session || saved.current === view.job.id)
+      return
+    const survey = collectSurvey(view)
+    if (!survey) return
+    saved.current = survey.run
+    const value = receipt(view, survey, connection)
+    if (value)
+      void host.probe.result(value).catch((e: Error) => toast.error(e.message))
+    const result = workspace.dispatch({
+      type: "plate.survey",
+      plateId: view.session.plate.id,
+      survey,
+    })
+    if (!result.ok) toast.error(result.error)
+  }, [view, workspace, host, connection])
+  const pending =
+    view.kind !== "idle" && view.session?.supervised
+      ? []
+      : pendingProbedCorners(view, placed)
   useEffect(() => {
     const placements = placeProbedCorners(
       pending,

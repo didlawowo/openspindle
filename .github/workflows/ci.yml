@@ -39,6 +39,10 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run check
+      - name: Validate Z1 virtual contacts and supervised MCP
+        run: |
+          node --test tools/z1-simulator/scan/*.test.ts
+          npm test -- src/features/bed-photo/camera-survey.test.ts --maxWorkers=1
       - run: npm run build
 
       - name: Check that the committed third-party notices are current

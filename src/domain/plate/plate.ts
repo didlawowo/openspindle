@@ -1,3 +1,4 @@
+import { HISTORY_LIMIT, SurveySchema } from "../probing/survey"
 import { z } from "zod"
 import { DEVICE_ASSISTS, PlateAssistsSchema } from "@/machine/contract"
 import {
@@ -203,6 +204,7 @@ export const PlateSchema = z
     id: EntityIdSchema,
     name: PlateNameSchema,
     setup: PlateSetupSchema,
+    surveys: z.array(SurveySchema).max(HISTORY_LIMIT).optional(),
     tools: z.array(PlateToolSchema).max(100),
     operations: z.array(OperationSchema).max(100),
     groups: z.array(GroupSchema).max(500),

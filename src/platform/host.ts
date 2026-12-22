@@ -1,4 +1,10 @@
 import type {
+  ProbeGrid,
+  ProbeStatus,
+  ProbeProposal,
+  ProbeReceipt,
+} from "./contract/probe-review"
+import type {
   AnchorConfiguration,
   FirmwareConfiguration,
   WriteConfigurationRequest,
@@ -205,6 +211,14 @@ export interface AppHost {
  * typed RPC call.
  */
 export interface Host {
+  readonly probe: {
+    grid: (value: ProbeGrid) => Promise<boolean>
+    sync: (status: ProbeStatus) => Promise<{
+      enabled: boolean
+      proposal: ProbeProposal | null
+    }>
+    result: (value: ProbeReceipt) => Promise<boolean>
+  }
   readonly machine: MachineLink
   readonly files: FileHost
   readonly fusion: FusionHost

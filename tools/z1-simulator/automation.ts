@@ -412,7 +412,12 @@ const SIGNS: Record<number, [number, number]> = {
  * and echoed after M497.5; the other routines run theirs at once, unechoed, so only their
  * contacts and replies reach the host.
  */
-export function originRoutine(code: string, start: Xyz, ms: number): Step[] {
+export function originRoutine(
+  code: string,
+  start: Xyz,
+  ms: number,
+  stock?: { min: readonly number[]; max: readonly number[] }
+): Step[] {
   const subcode = Number(/^M0*480\.(\d+)/.exec(code)?.[1] ?? 0)
   if (!Object.hasOwn(SIGNS, subcode)) return []
   const signs = SIGNS[subcode]
@@ -522,9 +527,31 @@ export function originRoutine(code: string, start: Xyz, ms: number): Step[] {
   }
   if (subcode <= 8) {
     const inside = subcode >= 5
-    // Outside, the sides are half the distance back from the start; inside, the walls are.
-    const sideX = sx + (inside ? dx / 2 : -dx / 2)
-    const sideY = sy + (inside ? -dy / 2 : dy / 2)
+    // A configured simulation bed supplies independent wall positions.
+    // Keep the generic demonstration dimensions without a reference box.
+    const sideX =
+      !inside && stock
+        ? dx > 0
+          ? stock.min[0]
+          : stock.max[0]
+        : sx + (inside ? dx / 2 : -dx / 2)
+    const sideY =
+      !inside && stock
+        ? dy > 0
+          ? stock.max[1]
+          : stock.min[1]
+        : sy + (inside ? -dy / 2 : dy / 2)
+    if (
+      !inside &&
+      stock &&
+      (sx <= stock.min[0] ||
+        sx >= stock.max[0] ||
+        sy <= stock.min[1] ||
+        sy >= stock.max[1] ||
+        Math.abs(sx - sideX) + radius >= Math.abs(dx) ||
+        Math.abs(sy - sideY) + radius >= Math.abs(dy))
+    )
+      return []
     const outX = inside ? sx + dx : sx - dx
     const outY = inside ? sy - dy : sy
     line(

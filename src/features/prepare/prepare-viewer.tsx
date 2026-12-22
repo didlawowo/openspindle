@@ -1,3 +1,4 @@
+import { SurveyView } from "./survey-view"
 import {
   shownBedPicture,
   useBedPicture,
@@ -338,6 +339,7 @@ function usePickTargets(
  * marked there: picking one selects what it is about and shows it.
  */
 export function PrepareViewer() {
+  const [surveyOpen, setSurveyOpen] = useState(false)
   const plates = useWorkspaceViewerPlates()
   const plate = useSelectedPlate()
   const selection = usePrepareSelection()
@@ -460,7 +462,13 @@ export function PrepareViewer() {
           )
         }
       />
-      <PrepareToolbar />
+      <PrepareToolbar
+        surveyOpen={surveyOpen}
+        onSurvey={plate ? setSurveyOpen : undefined}
+      />
+      {surveyOpen && plate ? (
+        <SurveyView key={plate.surveys?.at(0)?.run ?? plate.id} plate={plate} />
+      ) : null}
       <DesignRuleResults />
       <ViewerToolbar camera={camera} />
       <ArrangeHint target={target} pick={pick} />

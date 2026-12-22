@@ -1,6 +1,29 @@
 import type { UiResources } from "../en"
 
 export const frJob: UiResources["job"] = {
+  supervision: {
+    stopPhoto: "Arrêter après ce mouvement",
+    takePhoto: "Vérifié · Dégager et photographier le plateau",
+    photo:
+      "Déplacement pour la photo · Vérifier la sonde, la cause des alarmes, le câble, le dégagement et la course Y. Cette demande ne lance aucun palpage.",
+    contour:
+      "Relevé caméra · Quatre coins extérieurs, 24 contacts. Chaque cycle redéfinit le zéro XYZ. Vérifier chaque approche et le trajet vers le capteur d’outil. La photo ne garantit pas les dégagements.",
+    reference:
+      "Confirmer que le premier point est sur le support plan et qu’aucune fixation n’a été palpée. Cette grille terminée sert uniquement à une estimation.",
+    share: "Confirmer et partager la grille avec MCP",
+    title: "MCP · palpage supervisé",
+    warning:
+      "Six contacts redéfinissent le zéro XYZ. Avant le départ, vérifier la sonde, la transition du signal, la cause des alarmes, les origines, le support, le capteur d’outil, le câble, les fixations et tout le trajet affiché.",
+    geometry:
+      "{{corner}} · départ machine XY {{x}} / {{y}} mm · recherches {{dx}} / {{dy}} mm · profondeur {{z}} mm",
+    read: "Lire le signal de sonde au repos",
+    confirm: "J’ai vérifié la sonde, les références et le trajet",
+    reject: "Écarter la demande",
+    triggered: "Signal actif ou indisponible. Contrôler la sonde.",
+    blocked:
+      "Vérifier la demande et relire le signal au repos avant le départ.",
+    failed: "Passerelle de palpage indisponible. Vérifier le dossier privé.",
+  },
   status: {
     upNext: "À suivre",
     running: "En cours",

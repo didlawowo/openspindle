@@ -62,6 +62,8 @@ export const Status = z.strictObject({
   at: z.number(),
   state: z.enum(["offline", "blocked", "reviewable", "running", "ended"]),
   offer: Offer.nullable(),
+  pendingId: z.uuid().optional(),
+  claim: z.boolean().optional(),
   checking: calibration.optional(),
   photoLink: z.strictObject({ id: z.uuid(), token: z.uuid() }).optional(),
   camera: CameraReport.optional(),

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 import {
+  cancelReview,
   localReferences,
   readReceipt,
   readStatus,
@@ -17,6 +18,21 @@ export async function scanBed(
   id: string | undefined,
   seconds: number,
   signal: AbortSignal
+) {
+  let pending: string | undefined
+  try {
+    return await runScan(id, seconds, signal, (value) => {
+      pending = value
+    })
+  } finally {
+    if (signal.aborted && pending) cancelReview(pending)
+  }
+}
+async function runScan(
+  id: string | undefined,
+  seconds: number,
+  signal: AbortSignal,
+  track: (id: string) => void
 ) {
   signal.throwIfAborted()
   const deadline = Date.now() + seconds * 1000
@@ -33,6 +49,7 @@ export async function scanBed(
       const initial = localReferences(status)
       const photo = requestReview(status.offer.token, "photo")
       photoId = photo.id
+      track(photo.id)
       for (;;) {
         await sleep(500, undefined, { signal })
         if (Date.now() >= deadline || Date.now() - photo.at >= 120000)
@@ -61,6 +78,7 @@ export async function scanBed(
       return { state: "needs_local_photo_or_setup", reason: status.reason }
     signal.throwIfAborted()
     id = requestReview(status.offer.token, "scan", photoId).id
+    track(id)
   }
   for (;;) {
     signal.throwIfAborted()

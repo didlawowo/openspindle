@@ -145,7 +145,7 @@ server.registerTool(
   "request_camera_survey",
   {
     description:
-      "Request local review of four camera-checked exterior corners (24 contacts, four work XYZ resets) on the selected blank. Requires a fresh camera offer. Never starts motion or retries.",
+      "Request local review of four camera-checked exterior corners (24 contacts, four work XYZ resets) on the selected blank. Requires a fresh camera offer and bound local calibration. Never starts motion or retries.",
     inputSchema: z.strictObject({ token: z.uuid() }),
   },
   ({ token }) =>

@@ -53,6 +53,20 @@ export function references(
     [0, 1].map((i) => Math.sign(bed[i] - centre[i])).join(",")
   )
   if (new Set(quadrants).size !== 4) throw Error("Bad mark coverage")
+  // Require a strictly convex perimeter, independent of input order.
+  const angle = ([x, y]: number[]) => Math.atan2(y - centre[1], x - centre[0])
+  const perimeter = corners
+    .map((m) => m.bed)
+    .sort((a, b) => angle(a) - angle(b))
+  const inside = (p: number[], i: number) => {
+    const a = perimeter[i],
+      b = perimeter[(i + 1) % 4]
+    return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+  }
+  for (let i = 0; i < 4; i++) {
+    if (!(inside(perimeter[(i + 2) % 4], i) > 0 && inside(centre, i) > 0))
+      throw Error("Invalid camera perimeter")
+  }
   function axis(i: number) {
     const distances = corners.map((m) => Math.abs(m.bed[i] - centre[i]))
     if (Math.min(...distances) < 20) throw Error("Short baseline")
@@ -75,7 +89,7 @@ export function references(
   const x = axis(0)
   const y = axis(1)
   return {
-    corners,
+    inside,
     checkedAt: data.checkedAt,
     calibration: {
       digest: calibrationDigest(data),
@@ -89,7 +103,7 @@ export function references(
 
 export function calibrate(raw: unknown, status: ProbeStatus, photoId?: string) {
   const { camera, discovery, offer } = status
-  const { corners, checkedAt, calibration } = references(raw, status, photoId)
+  const { inside, checkedAt, calibration } = references(raw, status, photoId)
   const { x, y } = calibration
   if (
     !offer ||
@@ -114,11 +128,9 @@ export function calibrate(raw: unknown, status: ProbeStatus, photoId?: string) {
     throw Error("Camera discrepancy exceeds plan margin")
   for (const step of camera.plans) {
     if (step.diameter !== offer.diameter) throw Error("Probe changed")
-    for (const i of [0, 1]) {
-      const start = step.start[i] - discovery.origin[i]
-      const values = corners.map((m) => m.bed[i])
-      if (start < Math.min(...values) || start > Math.max(...values))
-        throw Error("Outside camera references")
+    const start = step.start.map((v, i) => v - discovery.origin[i])
+    for (let i = 0; i < 4; i++) {
+      if (!(inside(start, i) >= 0)) throw Error("Outside camera references")
     }
   }
   return calibration

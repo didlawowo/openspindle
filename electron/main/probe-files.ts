@@ -120,10 +120,9 @@ export function requestReview(
     throw Error("No fresh camera survey")
   if (photoId && status.photoLink?.id !== photoId)
     throw Error("Different capture")
-  const calibration =
-    mode === "scan"
-      ? calibrate(read("calibration.json"), status, photoId)
-      : undefined
+  const calibration = contour
+    ? calibrate(read("calibration.json"), status, photoId)
+    : undefined
   const proposal = Proposal.parse({
     ...(calibration ? { calibration, photoId } : {}),
     id: randomUUID(),
@@ -139,6 +138,34 @@ export function requestReview(
   )
   return proposal
 }
+// Exclusive creation orders a local start against concurrent MCP cancellation.
+// Once claimed, only the operator can stop the job.
+function decide(id: string, decision: "cancel" | "start") {
+  try {
+    writeFileSync(
+      join(directory(), Proposal.shape.id.parse(id) + ".decision"),
+      JSON.stringify(decision),
+      { flag: "wx", mode: 0o600 }
+    )
+    return true
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") return false
+    throw error
+  }
+}
+export function cancelReview(id: string) {
+  return decide(id, "cancel")
+}
+function decided(id: string) {
+  try {
+    read(Proposal.shape.id.parse(id) + ".decision")
+    return true
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false
+    throw error
+  }
+}
+
 export function syncReview(status: ProbeStatus) {
   if (!process.env.OPENSPINDLE_PROBE_DIR)
     return { enabled: false, proposal: null }
@@ -150,11 +177,25 @@ export function syncReview(status: ProbeStatus) {
     )
       throw Error("Calibration changed or expired")
   }
+  if (status.claim) {
+    if (!status.pendingId || !decide(status.pendingId, "start"))
+      throw Error("Review withdrawn or already used")
+    return { enabled: true, proposal: null }
+  }
+  if (
+    status.pendingId &&
+    decided(status.pendingId) &&
+    read(status.pendingId + ".decision") !== "start"
+  )
+    throw Error("Review withdrawn")
   publish("status.json", status)
   const token = status.offer?.token ?? status.photoToken
   if (token) {
     try {
       const proposal = Proposal.parse(read(token + ".request"))
+      if (decided(proposal.id)) return { enabled: true, proposal: null }
+      if (proposal.contour && !proposal.calibration)
+        throw Error("Missing contour calibration")
       if (proposal.calibration) {
         const actual = calibrate(
           read("calibration.json"),

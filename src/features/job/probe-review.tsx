@@ -155,6 +155,7 @@ export function useProbeReview(
       at: Date.now(),
       state,
       reason,
+      pendingId: pending?.id,
       checking: pending?.calibration,
       ...(camera.discovery && camera.link?.setup === setup && !pending
         ? { photoLink: { id: camera.link.id, token: camera.link.token } }
@@ -216,7 +217,7 @@ export function useProbeReview(
         }
       } catch {
         if (closed) return
-        if (current.current.checking) rotate((n) => n + 1)
+        if (current.current.pendingId) rotate((n) => n + 1)
         setFailed(true)
         confirm(null)
         setSignal(null)
@@ -267,7 +268,9 @@ export function useProbeReview(
   }
   const latest = useRef<typeof pending>(null)
   useEffect(() => {
-    latest.current = ready() ? proposal : null
+    latest.current = (proposal?.photo ? canPhotograph() && !failed : ready())
+      ? proposal
+      : null
     return () => {
       latest.current = null
     }
@@ -277,12 +280,40 @@ export function useProbeReview(
     const status = current.current
     if (status.checking?.digest !== proposal.calibration.digest) return false
     try {
-      const reply = await host.probe.sync({ ...status, at: Date.now() })
+      const reply = await host.probe.sync({
+        ...status,
+        claim: true,
+        at: Date.now(),
+      })
       return reply.enabled && latest.current === proposal && ready()
     } catch {
       rotate((n) => n + 1)
       setFailed(true)
       return false
+    }
+  }
+  async function startPhoto() {
+    if (!proposal?.photo || current.current.pendingId !== proposal.id) return
+    const link = { id: proposal.id, token: proposal.token, setup }
+    try {
+      const reply = await host.probe.sync({
+        ...current.current,
+        claim: true,
+        at: Date.now(),
+      })
+      if (
+        !reply.enabled ||
+        latest.current !== proposal ||
+        !canPhotograph() ||
+        Date.now() - proposal.at >= REVIEW_MS ||
+        Date.now() - syncTime.current >= FRESH
+      )
+        return
+      await photo.capture(link)
+    } catch {
+      setFailed(true)
+    } finally {
+      dismiss()
     }
   }
   function inspect() {
@@ -337,8 +368,7 @@ export function useProbeReview(
                 )
                   return
                 consumed.current = proposal.id
-                const link = { id: proposal.id, token: proposal.token, setup }
-                void photo.capture(link).finally(dismiss)
+                void startPhoto()
               }}
             >
               {photo.shooting

@@ -7,6 +7,8 @@ import { createInterface } from "node:readline"
 import { test } from "node:test"
 import {
   bindCalibration,
+  requestReview,
+  cancelReview,
   syncReview,
 } from "../../../electron/main/probe-files.ts"
 import { Status } from "../../../src/platform/contract/probe-review.ts"
@@ -25,7 +27,7 @@ test("Only a local calibration can stage the four-corner Job", async (t) => {
   const at = Date.now()
   const token = crypto.randomUUID()
   const step = {
-    start: [40, 50],
+    start: [125, 35],
     corner: "front-left",
     distance: [30, 30],
     depth: 2,
@@ -85,6 +87,7 @@ test("Only a local calibration can stage the four-corner Job", async (t) => {
   }
   const save = (data: object) =>
     writeFileSync(join(dir, "calibration.json"), JSON.stringify(data))
+  assert.throws(() => requestReview(token, "contour"))
   save({ ...raw, source: "controller" })
   await assert.rejects(request)
   save({ ...raw, checkedAt: at - 1800001 })
@@ -98,6 +101,19 @@ test("Only a local calibration can stage the four-corner Job", async (t) => {
     marks: raw.marks.map((m, i) => (i === 4 ? { ...m, image: [82, 80] } : m)),
   })
   await assert.rejects(request)
+  // The bounding box contains (125,35), the sloping edge does not.
+  save({
+    ...raw,
+    marks: [
+      [0, 55],
+      [105, 0],
+      [160, 105],
+      [55, 160],
+      [80, 80],
+    ].map((bed) => ({ bed, image: bed })),
+  })
+  await assert.rejects(request)
+  assert.throws(() => requestReview(token, "contour"))
   save(raw)
   const result = await request()
   assert.equal(result.state, "no_receipt")
@@ -121,6 +137,18 @@ test("Only a local calibration can stage the four-corner Job", async (t) => {
   const { token: previous, ...measurements } = raw
   assert.notEqual(previous, initial.offer.token)
   bindCalibration(measurements)
+  const stop = new AbortController()
+  const abandoned = scanBed(undefined, 2, stop.signal)
+  const pending = syncReview(initial).proposal!
+  stop.abort()
+  await assert.rejects(abandoned)
+  assert.equal(syncReview(initial).proposal, null)
+  assert.throws(() =>
+    syncReview({ ...initial, pendingId: pending.id, claim: true })
+  )
+  initial.offer.token = crypto.randomUUID()
+  syncReview(initial)
+  bindCalibration(measurements)
   const scan = scanBed(undefined, 2, signal)
   const photo = syncReview(initial).proposal!
   assert.equal(photo.photo, true)
@@ -140,6 +168,36 @@ test("Only a local calibration can stage the four-corner Job", async (t) => {
   assert.equal(second.photoId, photo.id)
   assert.ok("id" in final && final.id === second.id)
   assert.equal(final.state, "no_receipt")
+  const claim = {
+    ...fresh,
+    pendingId: second.id,
+    checking: second.calibration,
+    claim: true,
+  }
+  assert.ok(syncReview(claim).enabled)
+  assert.equal(cancelReview(second.id), false)
+  assert.throws(() => syncReview(claim))
+  const other = {
+    ...status,
+    at: Date.now(),
+    offer: { ...initial.offer, token: crypto.randomUUID() },
+  }
+  syncReview(other)
+  bindCalibration(measurements)
+  const controller = new AbortController()
+  const interrupted = scanBed(undefined, 2, controller.signal)
+  const staged = syncReview(other).proposal!
+  controller.abort()
+  await assert.rejects(interrupted)
+  assert.equal(syncReview(other).proposal, null)
+  assert.throws(() =>
+    syncReview({
+      ...other,
+      pendingId: staged.id,
+      claim: true,
+      checking: staged.calibration,
+    })
+  )
   assert.equal((await scanBed(second.id, 0, signal)).state, "no_receipt")
 })
 

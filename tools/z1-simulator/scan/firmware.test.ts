@@ -1,3 +1,4 @@
+import { simulateCorners } from "./corners.ts"
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { SimulatedZ1 } from "../device.ts"
@@ -148,4 +149,37 @@ test("A diagonal leak, a missing sample or a single noisy pit cannot certify a c
   assert.equal(detectGrid(data).cavities.length, 0)
   heights[1][1] = null
   assert.throws(() => detectGrid(data))
+})
+
+test("Queued four-corner travel requires each lift, approach and synchronization", () => {
+  const program = [
+    [4, -145, -145],
+    [3, -55, -145],
+    [2, -55, -75],
+    [1, -145, -75],
+  ]
+    .map(
+      ([corner, x, y]) => `M6 T9999
+G53 G0 Z-3
+G53 G0 X${x} Y${y}
+M400
+M480.${corner} D2 X30 Y30 Z2`
+    )
+    .join("\n")
+  const stock: { min: [number, number]; max: [number, number] } = {
+    min: [-160, -160],
+    max: [-40, -60],
+  }
+  let intermediate = false
+  const result = simulateCorners(program, stock, -65, ([x, y, z]) => {
+    if (z === -3 && x < -50 && x > -100 && Math.abs(x - y) < 0.001)
+      intermediate = true
+  })
+  assert.ok(intermediate)
+  assert.equal(
+    result.flatMap((m) => (m.kind === "contacts" ? m.contacts : [])).length,
+    24
+  )
+  for (const line of ["M6 T9999", "G53 G0 Z-3", "M400", "G53 G0 X-55 Y-145"])
+    assert.throws(() => simulateCorners(program.replace(line, ""), stock, -65))
 })

@@ -1,3 +1,7 @@
+import type {
+  BedDiscovery,
+  ProbeProposal,
+} from "@/platform/contract/probe-review"
 import { Store, useSelector } from "@tanstack/react-store"
 import { pinPlan } from "@/app/job/plan-store"
 import type { CompiledPlate } from "@/domain/compile/compile"
@@ -13,6 +17,15 @@ import type { Tool } from "@/domain/tools/tool"
  */
 export type JobSession = {
   /** The RunRequest id, which the machine reports back as the job id. */
+  readonly supervised?: {
+    id: string
+    connection: string
+    frame: string
+    contour?: boolean
+    calibration?: ProbeProposal["calibration"]
+  }
+  readonly discovery?: BedDiscovery
+  readonly surveySource?: "controller" | "simulator" | "unknown"
   readonly runId: string
   readonly plate: Plate
   /** How the plate showed at Run: its name, or its number then. */

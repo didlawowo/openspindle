@@ -36,6 +36,7 @@ import {
   useSimulateBed,
   useStopMachine,
 } from "@/platform/machine"
+import type { JobSession } from "./job-session"
 import { createJobSession, jobSessionStore } from "./job-session"
 import type { JobT } from "./job-view"
 import type { ProgramCheck } from "./program-check"
@@ -189,7 +190,9 @@ export function useRunJob() {
     plate: Plate,
     compiled: CompiledPlate,
     library: readonly Tool[],
-    keptTool: number | null = null
+    keptTool: number | null = null,
+    supervised?: JobSession["supervised"],
+    discovery?: JobSession["discovery"]
   ) => {
     const label = plateLabel(plate, plateIndex(workspace.state, plate.id))
     // Planned from where the machine is, as it starts the program there with what it holds.
@@ -202,7 +205,16 @@ export function useRunJob() {
     )
     const runPlate = () => {
       const session = createJobSession(plate, label, compiled, library, plan)
-      jobSessionStore.actions.begin(session)
+      const source = () => {
+        if (!device) return "unknown"
+        return isSimulator(device) ? "simulator" : "controller"
+      }
+      jobSessionStore.actions.begin({
+        ...session,
+        surveySource: source(),
+        ...(discovery ? { discovery } : {}),
+        ...(supervised ? { supervised } : {}),
+      })
       run.mutate(
         {
           id: session.runId,

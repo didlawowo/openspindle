@@ -1,3 +1,4 @@
+import { discoverBed } from "@/domain/fixtures/bed-discovery"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { log } from "@/app/errors/log"
@@ -43,6 +44,7 @@ import {
   stopRequested,
   useBedPicture,
 } from "./bed-picture"
+import type { FoundOnBed } from "./bed-picture"
 import { CameraSilentError } from "./camera-frames"
 import { photoSource } from "./photo-source"
 import type { Capture } from "./photo-source"
@@ -108,14 +110,18 @@ export function usePhotographBed() {
     return error instanceof Error ? error.message : String(error)
   }
 
-  const shoot = async () => {
+  type Link = { id: string; token: string; setup: string }
+  const shoot = async (link?: Link) => {
     if (!plate || !kit || !camera || !limits) return
     const place = (snapshot: MachineSnapshot) => {
+      if (snapshot.connection.id !== connection.id)
+        throw new Error(t("bedPhoto.otherDevice"))
       const at = machinePlace(snapshot)
       const onBed = at && bedPositionOf(plate, at)
       if (!at || !onBed) throw new Error(t("bedPhoto.noPosition"))
       return { at, y: onBed[1] }
     }
+    const started = Date.now()
     const scene =
       connection.device && isSimulator(connection.device)
         ? firmwareSetup(plate, kit)
@@ -126,8 +132,11 @@ export function usePhotographBed() {
       // The machine as it is now, not as the last command left it: another screen may have
       // moved it since.
       const now = async () => place(await machine.snapshot())
-      const park = () =>
-        command.mutateAsync({ type: "goTo", target: "clearance" })
+      const park = async () => {
+        await now()
+        keepGoing()
+        return command.mutateAsync({ type: "goTo", target: "clearance" })
+      }
       const keepGoing = () => {
         if (stopRequested()) throw new StoppedError()
       }
@@ -152,6 +161,7 @@ export function usePhotographBed() {
             max: limits.jogMaxDistance,
           })
           if (distance === null) break
+          keepGoing()
           await command.mutateAsync({
             type: "jog",
             axis: "Y",
@@ -181,6 +191,7 @@ export function usePhotographBed() {
       let objects: readonly BedObject[] = []
       let openings: readonly (readonly BedObject[])[] = []
       let clamps: readonly ClampMatch[] = []
+      let evidence: FoundOnBed["evidence"]
       let recognition: BedPicture | null = null
       const surface = stockSurface(plate.setup.stock, plate.setup.stockAnchor)
       const pixels = mosaicPixels(mosaic, pictures, surface)
@@ -209,6 +220,25 @@ export function usePhotographBed() {
             CELL,
             clamps
           )
+        if (
+          connection.id &&
+          !stopRequested() &&
+          (await machine.snapshot()).connection.id === connection.id
+        )
+          evidence = {
+            link,
+            at: started,
+            connection: connection.id,
+            discovery: discoverBed(
+              view,
+              objects,
+              clamps,
+              plane.pixels,
+              frames.camera,
+              taken,
+              pictures
+            ),
+          }
       } catch (error) {
         log.error("Finding what lies on the bed failed", error)
       }
@@ -220,6 +250,7 @@ export function usePhotographBed() {
           pixels,
         },
         {
+          evidence,
           deviceId: plate.setup.deviceId,
           camera: frames.camera,
           photos: taken,
@@ -250,5 +281,5 @@ export function usePhotographBed() {
     if (shooting) requestStop()
     else void shoot()
   }
-  return { reason, shooting, run }
+  return { reason, shooting, run, capture: shoot }
 }

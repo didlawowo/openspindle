@@ -1,3 +1,5 @@
+import { HISTORY_LIMIT, SurveySchema } from "../probing/survey"
+import type { Survey } from "../probing/survey"
 import type { HeightMap, RuleSettings } from "@/machine/contract"
 import type { StoredAnchorSetup } from "@/domain/anchors/stored-anchors"
 import type {
@@ -100,6 +102,11 @@ export type PlateSetupPatch = Partial<Omit<PlateSetup, "fixtures">>
 
 /** Every change to the workspace is one of these; `applyCommand` is the only writer. */
 export type WorkspaceCommand =
+  | {
+      readonly type: "plate.survey"
+      readonly plateId: string
+      readonly survey: Survey
+    }
   | ({
       readonly type: "rack.configure"
       readonly rack: ToolRack | null
@@ -621,6 +628,17 @@ function commandResult(
       return updateSetup(state, command.plateId, (setup) =>
         moveSetupItem(setup, command.item, command.delta)
       )
+    case "plate.survey":
+      return updatePlate(state, command.plateId, (plate) => {
+        const parsed = SurveySchema.safeParse(command.survey)
+        if (!parsed.success) return fail("Invalid probe survey.")
+        const history = plate.surveys ?? []
+        if (history.some((s) => s.run === parsed.data.run)) return ok(plate)
+        return ok({
+          ...plate,
+          surveys: [parsed.data, ...history].slice(0, HISTORY_LIMIT),
+        })
+      })
     case "plate.probedStock":
       return updateSetup(state, command.plateId, (setup) =>
         withProbedStock(setup, command.corner, command.at, command.height)

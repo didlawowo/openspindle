@@ -242,6 +242,8 @@ export const MAX_ROUTINE_CONTACTS = 16
  */
 export const ContactsMeasurementSchema = z.object({
   kind: z.literal("contacts"),
+  /** Reception time of each trigger, in report order. Older controllers omit it. */
+  times: z.array(z.number()).max(MAX_ROUTINE_CONTACTS).optional(),
   contacts: z.array(MachineXyzSchema).max(MAX_ROUTINE_CONTACTS),
   /** The program line the machine reported at the first contact; null when it reported none. */
   line: z.int().nonnegative().nullable(),

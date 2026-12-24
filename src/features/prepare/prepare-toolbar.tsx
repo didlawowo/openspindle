@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next"
 import {
+  History,
   Camera,
   CircleStop,
   CircuitBoard,
@@ -11,7 +12,10 @@ import {
 import { Card } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { ToolbarButton } from "@/components/workspace/toolbar-button"
+import {
+  ToolbarButton,
+  ToolbarToggle,
+} from "@/components/workspace/toolbar-button"
 import {
   selectedPlate,
   useWorkspace,
@@ -35,7 +39,10 @@ import { ArrangeTools } from "./arrange/arrange-tools"
  * locking the selection, Probing and PCB, photographing the bed and taking its stock from the photo, checking
  * design rules and workspace settings.
  */
-export function PrepareToolbar() {
+export function PrepareToolbar({
+  surveyOpen = false,
+  onSurvey,
+}: { surveyOpen?: boolean; onSurvey?: (open: boolean) => void } = {}) {
   const { t } = useTranslation("prepare")
   const probingDescription = useProbingDescription()
   const probingReason = useProbingReason()
@@ -66,6 +73,17 @@ export function PrepareToolbar() {
           >
             <Crosshair data-icon="inline-start" />
           </ToolbarButton>
+          {onSurvey && (
+            <ToolbarToggle
+              label={t("survey.title")}
+              description={t("survey.description")}
+              reason={null}
+              pressed={surveyOpen}
+              onPressedChange={onSurvey}
+            >
+              <History data-icon="inline-start" />
+            </ToolbarToggle>
+          )}
           <ToolbarButton
             label={t("toolbar.pcb")}
             description={t("toolbar.pcbDescription")}

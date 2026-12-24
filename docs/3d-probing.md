@@ -133,3 +133,20 @@ Sources in [Makera's Z1 firmware](https://github.com/MakeraInc/MakeraZ1Firmware/
 Before running: home all axes; install the 3D probe with its cable in and test its signal; with the probe position, place the probe where the settings say; keep every travel, and the probe's cable, clear of fixtures.
 
 The four strategies are in `src/domain/probing/strategies.ts`, each running its routine (`params.routine`, which choosing the strategy sets). The Z1's cycle that performs them (the routines' program, their ranges and the ball it takes from the probe) is `src/domain/fixtures/makera-z1/strategies/routines.ts`. The origin task is in `src/domain/probing/tasks/origin` (parameters, planning, the start, rules and the result from the contacts) and its settings form in `src/features/probing/origin-settings.tsx`; the targets a start is picked on are `src/domain/plate/pick-targets.ts`. How the Z1's NC reads the routines is in `src/domain/fixtures/makera-z1/3d-probe/blocks.ts`, with the blocks combining accepts in `src/domain/fixtures/makera-z1/nc-grammar.ts` and the preview's motion in `src/domain/fixtures/makera-z1/firmware.ts`.
+
+## Probe history in Prepare
+
+Select a plate and open **Probe history** next to **Probing**. Current warnings use the Job checklist's outside-corner checks for anchored starts, including neighbouring plates and modelled fixtures. Zero warnings can mean that no check applied. These checks do not certify an entire path or account for an unmodelled cable or screw.
+
+After a job with a 3D origin operation ends in this window, its plate keeps the latest 20 reports in the project. Save the project to keep them across restarts. Controller identifies a non-loopback connection at Run, not proof of physical hardware. Simulation identifies the built-in loopback setup. A remote simulator can look like a controller. Imported project records are historical data, never authorisation for motion.
+
+- Use the two sliders below the plot to rotate and tilt the machine coordinates. Use the contact slider to step through the received triggers. The dots are raw machine positions, not tool-tip heights, a continuous path or a machined surface. L is the line reported at the first contact and can lag the probe.
+- **Raw contacts only** starts enabled. Turn it off at a routine's last point to see the calculated XY origin and any opposing spans. The app associates groups in program order only on a completed, fault-free run with matching counts. Missing tool diameter or an unexpected contact count suppresses the result. A corner cannot establish stock width. No points are inferred from the photo.
+- For a Pocket center measurement along both axes through the centre of a known circular ring, entering its certified bore gives an apparent tip diameter per axis. Each is the bore minus the distance between the two slow trigger centres. Off-centre chords, runout and mounting orientation affect these values. They are temporary diagnostics and never change compensation or the tool library.
+- **Copy JSON** puts the current design and selected historical run on the clipboard, even if the run is absent. The design describes nominal boxes, local cut-outs and modelled fixtures on the bed. The report uses machine coordinates. Do not combine these frames or different setups without independent registration. Review the geometry before sharing. The app sends nothing to a model.
+
+An interrupted run can contain unassigned triggers, including a top contact before the first side search. Review the fault and inspect the probe before considering another run. A missing report does not mean the path was clear. This panel has no motion controls.
+
+## Supervised requests
+
+See [Supervised Z1 probe requests](supervised-probing.md) for local MCP setup, the motion-free review and the limits of four-corner reconstruction.

@@ -1,3 +1,4 @@
+import { probeMethods } from "./probe-review"
 import { defineContract } from "@openspindle/rpc"
 import { z } from "zod"
 import {
@@ -41,6 +42,7 @@ export const hostContract = defineContract({
       params: LinkedFileRequestSchema,
       result: LinkedFileReadSchema,
     },
+    ...probeMethods,
     ...pcbMethods,
     ...storageMethods,
     ...modelMethods,

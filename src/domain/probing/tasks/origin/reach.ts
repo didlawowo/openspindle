@@ -73,6 +73,8 @@ export type CornerRun = {
  *   height where the operation sets one;
  * - `near-photo`: a descent, a search or a travel passes a clamp that is where the photo put it
  *   closer than the photo can tell (`PHOTO_MARGIN`);
+ * - `start-too-low`: the start's height is below the piece's top (`top`), or not a millimetre above
+ *   it: the probe travels down into the piece before it searches;
  * - `start-over-cutout`: the start is over a cut-out of the stock, or within the margin of one;
  * - `side-cut-out`: a cut-out takes the stock's side away where a search is to touch it, or within
  *   the margin of there;
@@ -89,6 +91,7 @@ export type ReachHazard = {
       readonly kind: "lands-on" | "sweeps" | "travels-into" | "near-photo"
       readonly name: string
     }
+  | { readonly kind: "start-too-low"; readonly top: number }
   | { readonly kind: "start-over-cutout" | "side-cut-out" }
   | { readonly kind: "out-of-travel" }
 )
@@ -177,6 +180,13 @@ export function cornerHazards(
     hazards.push({ kind: "start-off", blocking: true, at: top })
   else if (insets.some((each) => each < PLACEMENT_MARGIN))
     hazards.push({ kind: "start-off", blocking: false, at: top })
+  if (run.travel !== undefined && run.travel < piece.max[2] + HEIGHT_MARGIN)
+    hazards.push({
+      kind: "start-too-low",
+      blocking: true,
+      at: [run.start[0], run.start[1], run.travel],
+      top: piece.max[2],
+    })
   if (piece.fromPhoto)
     hazards.push({
       kind: "near-photo",

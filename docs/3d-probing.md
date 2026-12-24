@@ -80,6 +80,7 @@ It fails Run, naming the operation, when the model already has the probe hit som
 - a descent comes down on the piece's side, within the ball's radius of it: the message gives a distance that clears it both from the same start and from the start picked again, which then sits half that distance inside the corner; the start must then be picked again, as a picked start keeps its place;
 - the depth reaches the piece's underside, so the probe comes down onto what the piece rests on;
 - a descent comes down within the ball's radius of another of the plate's pieces whose top is above where it comes down, or within the ball's radius and 10 mm of another plate's stock or fixtures;
+- the start sets a Z below the piece's top, or less than 1 mm above it, so the probe travels down into the piece before it searches;
 - the first touch, straight down from the start, comes down within the same distances of a piece as high as the one probed, or higher;
 - on its way from where it comes down back to the piece's side, at that same depth, the probe meets such a piece, within the same distances. A fixture turned on the bed counts by its own outline;
 - the start sets a Z, and at that height the probe meets such a piece on its way out over a side, back, or over the corner at the end. Without a Z it travels at the machine's clearance, which is not checked;

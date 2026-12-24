@@ -291,6 +291,11 @@ export function reachProblem(
         name: hazard.name,
         margin: PHOTO_MARGIN,
       })
+    case "start-too-low":
+      return t("check.probeStartTooLow", {
+        ...values,
+        top: formatMillimetres(hazard.top),
+      })
     case "start-over-cutout":
       if (hazard.blocking) return t("check.probeStartCutoutHits", values)
       return t("check.probeStartCutoutNear", values)

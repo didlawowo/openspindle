@@ -13,7 +13,9 @@ From this checkout with Node 24 and dependencies installed, create a directory w
   "mcpServers": {
     "z1-review": {
       "command": "node",
-      "args": ["/absolute/path/openspindle/tools/z1-simulator/scan/supervised.ts"],
+      "args": [
+        "/absolute/path/openspindle/tools/z1-simulator/scan/supervised.ts"
+      ],
       "env": { "OPENSPINDLE_PROBE_DIR": "/absolute/private/session" }
     }
   }

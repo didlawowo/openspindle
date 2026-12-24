@@ -15,12 +15,9 @@ export const frPrepare: UiResources["prepare"] = {
     stopPhotographing: "Arrêter les photos",
     photographBedDescription:
       "Range la broche, déplace le plateau sous la caméra de la machine et dessine ce qu’elle voit sur le plateau, vu de dessus.",
-    placeStock: "Poser la matière là où la photo la montre",
-    placeStockDescription:
-      "Déplace la matière de la plaque sélectionnée, avec son tracé, sur la pièce de sa taille dans la photo du plateau.",
-    addPieces: "Ajouter les pièces de la photo",
+    addPieces: "Matière de la photo",
     addPiecesDescription:
-      "Crée une plaque par pièce de matière de la photo du plateau, avec ses ouvertures et les brides, une fois que vous les avez vérifiées.",
+      "Vérifie les pièces et les brides trouvées sur la photo du plateau, puis en fait des plaques ou y pose la matière d’une plaque.",
     checkDesignRules: "Vérifier les règles de conception",
     checkDesignRulesDescription:
       "Vérifie le programme de la plaque sélectionnée selon les règles de conception du projet, et liste ce qui les enfreint.",
@@ -31,12 +28,6 @@ export const frPrepare: UiResources["prepare"] = {
   },
   bedPhoto: {
     placeNoPhoto: "Photographiez d’abord le plateau.",
-    placeNoStock: "La plaque sélectionnée n’a pas de matière à poser.",
-    placeNotFound:
-      "La photo ne montre aucune pièce de la taille de cette matière posée droite sur le plateau.",
-    placeFailed: "La matière n’a pas pu être déplacée.",
-    placed:
-      "La matière est posée sur la pièce que montre la photo ; vérifiez-la sur la photo, et palpez pour sa position exacte.",
     unavailable: "La machine ne peut pas déplacer le plateau maintenant.",
     otherDevice: "La plaque est réglée pour un autre périphérique.",
     noCamera: "Cette machine n’a pas de caméra qui photographie le plateau.",
@@ -48,21 +39,35 @@ export const frPrepare: UiResources["prepare"] = {
     done: "La photo du plateau est dessinée sur le plateau.",
   },
   bedPieces: {
-    title: "Pièces sur la photo du plateau",
+    title: "Matière sur la photo du plateau",
     description:
       "Les positions et les tailles sont lues sur la photo, à quelques millimètres près.",
     piece: "Pièce {{number}}",
     place: "{{size}} mm, à X {{x}} Y {{y}}",
     thickness: "Épaisseur (mm)",
-    cutout: "Découpe {{size}} mm",
+    cutout: "{{name}} · Découpe {{size}} mm",
     clamps: "Brides",
-    clamp: "{{name}}, à X {{x}} Y {{y}}",
-    askew: "De travers sur le plateau : redressez-la pour l’ajouter.",
+    askew: "De travers sur le plateau : redressez-la pour l’utiliser.",
     cropped: "La photo s’arrête dessus : elle peut être plus grande.",
-    already: "Une plaque a déjà de la matière ici.",
-    add_one: "Ajouter {{count}} pièce",
-    add_other: "Ajouter {{count}} pièces",
-    failed: "Les pièces n’ont pas pu être ajoutées.",
+    already: "La matière d’une plaque est déjà ici.",
+    failed: "Les pièces n’ont pas pu être appliquées.",
+    use: "Utiliser comme",
+    newPlate: "Nouvelle plaque",
+    moveStock: "Matière de {{plate}}",
+    clamp: "{{letter}} · {{name}}",
+    clampPlace: "X {{x}} Y {{y}}, {{angle}}°",
+    turn: "Tourner de 180°",
+    turnClamp: "Tourner la bride {{letter}} de 180°",
+    takeOne: "Cochez au moins une pièce.",
+    giveThickness_one:
+      "Saisissez une épaisseur valable pour la pièce {{pieces}}.",
+    giveThickness_other:
+      "Saisissez une épaisseur valable pour les pièces {{pieces}}.",
+    apply_one: "Appliquer {{count}} pièce",
+    apply_other: "Appliquer {{count}} pièces",
+    done_one: "{{count}} pièce est posée sur le plateau.",
+    done_other: "{{count}} pièces sont posées sur le plateau.",
+    probeNext: "Palpez chacune pour sa position exacte avant d’usiner.",
     noPlate: "Sélectionnez une plaque réglée pour cette machine.",
     none: "La photo ne montre aucune pièce de matière.",
     notice:

@@ -184,6 +184,14 @@ export function usePhotographBed() {
       let recognition: BedPicture | null = null
       const surface = stockSurface(plate.setup.stock, plate.setup.stockAnchor)
       const pixels = mosaicPixels(mosaic, pictures, surface)
+      // Detection cells are on the bed plane, even when the ordinary photo
+      // is projected onto a raised stock surface.
+      const plane = {
+        area,
+        columns: mosaic.columns,
+        rows: mosaic.rows,
+        pixels: surface ? mosaicPixels(mosaic, pictures) : pixels,
+      }
       try {
         objects = bedObjects(
           frames.camera,
@@ -192,14 +200,6 @@ export function usePhotographBed() {
           view,
           clampSizes(kit)
         )
-        // Detection cells are on the bed plane, even when the ordinary photo
-        // is projected onto a raised stock surface.
-        const plane = {
-          area,
-          columns: mosaic.columns,
-          rows: mosaic.rows,
-          pixels: surface ? mosaicPixels(mosaic, pictures) : pixels,
-        }
         clamps = clampMatches(plane, kit, CELL)
         openings = pieceOpenings(plane, objects, clamps, CELL)
         if (objects.length || clamps.length)
@@ -223,6 +223,7 @@ export function usePhotographBed() {
           deviceId: plate.setup.deviceId,
           camera: frames.camera,
           photos: taken,
+          plane,
           view,
           objects,
           openings,

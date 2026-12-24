@@ -3,7 +3,6 @@ import {
   Camera,
   CircleStop,
   CircuitBoard,
-  CopyPlus,
   Crosshair,
   ScanSearch,
   Settings2,
@@ -18,9 +17,11 @@ import {
   useWorkspace,
   useWorkspaceStore,
 } from "@/app/workspace/workspace-context"
-import { useBedPiecesReason } from "@/features/bed-photo/bed-pieces-dialog"
+import {
+  useBedPiecesReason,
+  useOfferBedPieces,
+} from "@/features/bed-photo/bed-pieces-dialog"
 import { usePhotographBed } from "@/features/bed-photo/use-photograph-bed"
-import { usePlaceStock } from "@/features/bed-photo/use-place-stock"
 import { checkPlateDesignRules } from "@/features/design-rules/design-rule-check"
 import { openDialog } from "@/features/shell/dialogs"
 import {
@@ -31,7 +32,7 @@ import { ArrangeTools } from "./arrange/arrange-tools"
 
 /**
  * Named tools over the viewer, with descriptions or unavailable reasons on hover: moving and
- * locking the selection, Probing and PCB, photographing the bed, placing stock and adding pieces from the photo, checking
+ * locking the selection, Probing and PCB, photographing the bed and taking its stock from the photo, checking
  * design rules and workspace settings.
  */
 export function PrepareToolbar() {
@@ -41,7 +42,7 @@ export function PrepareToolbar() {
   const workspace = useWorkspaceStore()
   const hasPlate = useWorkspace((state) => selectedPlate(state) !== null)
   const photo = usePhotographBed()
-  const place = usePlaceStock()
+  useOfferBedPieces()
   const piecesReason = useBedPiecesReason()
   return (
     <Card
@@ -89,20 +90,12 @@ export function PrepareToolbar() {
             )}
           </ToolbarButton>
           <ToolbarButton
-            label={t("toolbar.placeStock")}
-            description={t("toolbar.placeStockDescription")}
-            reason={place.reason}
-            onClick={place.run}
-          >
-            <ScanSearch data-icon="inline-start" />
-          </ToolbarButton>
-          <ToolbarButton
             label={t("toolbar.addPieces")}
             description={t("toolbar.addPiecesDescription")}
             reason={piecesReason}
             onClick={() => openDialog({ kind: "bed-pieces" })}
           >
-            <CopyPlus data-icon="inline-start" />
+            <ScanSearch data-icon="inline-start" />
           </ToolbarButton>
           <Separator orientation="vertical" />
           <ToolbarButton

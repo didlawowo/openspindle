@@ -6,6 +6,8 @@ import type { BedFindings } from "@/domain/fixtures/bed-pieces"
 export type FoundOnBed = BedFindings & {
   /** The device whose bed was photographed, as plates name theirs (`PlateSetup.deviceId`). */
   readonly deviceId: string | null
+  /** The photos on the bed's plane, where the objects' cells are. */
+  readonly plane: BedPicture
 }
 
 type BedPictureState = {

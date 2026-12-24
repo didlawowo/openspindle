@@ -111,6 +111,9 @@ export function pieceOpenings(
   })
 }
 
+/** Material missing from a piece; `key` names it whatever thickness the piece is given. */
+export type BedCutout = { readonly key: string; readonly cutout: StockCutout }
+
 /** A piece of stock the photo proposes, in bed millimetres. */
 export type BedPiece = {
   /** Its front-left corner. */
@@ -122,7 +125,7 @@ export type BedPiece = {
   /** Whether the photos end on it, so that it may be longer than it is seen. */
   readonly cropped: boolean
   /** Its openings, then where another piece takes its place: through-cutouts of its stock. */
-  readonly cutouts: readonly StockCutout[]
+  readonly cutouts: readonly BedCutout[]
 }
 
 type Box = { readonly min: PlanePoint; readonly max: PlanePoint }
@@ -202,22 +205,26 @@ export function bedPieces(
         min: [min[0] - NOTCH_GAP, min[1] - NOTCH_GAP],
         max: [max[0] + NOTCH_GAP, max[1] + NOTCH_GAP],
       }
-      return [overlap(box, cut)]
+      return [{ key: `piece-${at}`, cut: overlap(box, cut) }]
     })
     const cutouts = [
-      ...(openings.at(index) ?? []).map((opening) =>
-        overlap(box, boxOf(opening, tops[index] ?? 0))
-      ),
+      ...(openings.at(index) ?? []).map((opening, at) => ({
+        key: `opening-${at}`,
+        cut: overlap(box, boxOf(opening, tops[index] ?? 0)),
+      })),
       ...taken,
-    ].flatMap((cut): StockCutout[] => {
+    ].flatMap(({ key, cut }): BedCutout[] => {
       const [cutWidth, cutDepth] = sides(cut)
       if (cutWidth <= 0 || cutDepth <= 0) return []
       return [
         {
-          x: cut.min[0] - box.min[0],
-          y: cut.min[1] - box.min[1],
-          width: cutWidth,
-          depth: cutDepth,
+          key,
+          cutout: {
+            x: cut.min[0] - box.min[0],
+            y: cut.min[1] - box.min[1],
+            width: cutWidth,
+            depth: cutDepth,
+          },
         },
       ]
     })
@@ -232,6 +239,12 @@ export function bedPieces(
   })
 }
 
+/** A clamp found on the bed: the fixture it is, and where the photo shows it. */
+export type BedClamp = {
+  readonly fixture: FixtureInstance
+  readonly match: ClampMatch
+}
+
 /**
  * The slotted clamps found on the bed as fixtures of `definitions`, resting on the bed: each
  * where its footprint is, brought back for its height as stock is. The photo does not tell a
@@ -241,9 +254,10 @@ export function bedPieces(
 export function bedClamps(
   { camera, photos, view, clamps }: BedFindings,
   definitions: readonly FixtureDefinition[]
-): FixtureInstance[] {
+): BedClamp[] {
   const round = (value: number) => Math.round(value / view.cell) * view.cell
-  return clamps.flatMap(({ fixtureId, x, y, cos, sin }) => {
+  return clamps.flatMap((match): BedClamp[] => {
+    const { fixtureId, x, y, cos, sin } = match
     const definition = definitions.find(({ id }) => id === fixtureId)
     if (!definition?.model) return []
     const { min, max } = definition.model.bounds
@@ -261,14 +275,38 @@ export function bedClamps(
     const originY = middleY - offX * Math.sin(angle) - offY * Math.cos(angle)
     return [
       {
-        ...fixtureInstance(definition),
-        position: [
-          round(originX),
-          round(originY),
-          definition.defaultPosition[2],
-        ],
-        rotation: [0, 0, Math.round((angle * 180) / Math.PI) + 0],
+        match,
+        fixture: {
+          ...fixtureInstance(definition),
+          position: [
+            round(originX),
+            round(originY),
+            definition.defaultPosition[2],
+          ],
+          rotation: [0, 0, Math.round((angle * 180) / Math.PI) + 0],
+        },
       },
     ]
   })
+}
+
+/** A clamp turned end for end where it lies: its other end is the one the photo cannot tell. */
+export function endForEnd(clamp: FixtureInstance): FixtureInstance {
+  const bounds = clamp.definition.model?.bounds
+  if (!bounds) return clamp
+  const { min, max } = bounds
+  const [x, y, z] = clamp.position
+  const [rx, ry, rz] = clamp.rotation
+  const angle = (rz * Math.PI) / 180
+  // The footprint's middle stays, so the origin goes to the other side of it.
+  const [offX, offY] = [min[0] + max[0], min[1] + max[1]]
+  return {
+    ...clamp,
+    position: [
+      x + offX * Math.cos(angle) - offY * Math.sin(angle),
+      y + offX * Math.sin(angle) + offY * Math.cos(angle),
+      z,
+    ],
+    rotation: [rx, ry, rz > 0 ? rz - 180 : rz + 180],
+  }
 }

@@ -1,4 +1,5 @@
 import type { Vec2 } from "@/domain/geometry/frame"
+import { rectCorners } from "@/domain/geometry/rect"
 import type { Point3 } from "@/domain/primitives"
 import { fixtureModelSolids } from "./catalog"
 import {
@@ -20,7 +21,13 @@ export type Solid = {
    * its underside's corners, in order around it. A tilted box has none.
    */
   readonly footprint?: readonly Vec2[]
+  /** Whether its fixture is where the bed's photo showed it, roughly (`fromPhoto`). */
+  readonly fromPhoto?: boolean
 }
+
+/** A box's outline on the bed, turned as it truly stands: its corners in order. */
+export const solidOutline = (solid: Pick<Solid, "min" | "max" | "footprint">) =>
+  solid.footprint ?? rectCorners(solid)
 
 /**
  * Where a plate's enabled fixtures are solid on the bed, but for its bed, which carries the
@@ -35,7 +42,11 @@ export function fixtureSolids(fixtures: readonly FixtureInstance[]): Solid[] {
       const corners = boxCorners(box).map((corner) =>
         fixturePointOnBed(instance, corner)
       )
-      const bounds = { name, ...pointsBounds(corners) }
+      const bounds = {
+        name,
+        ...pointsBounds(corners),
+        ...(instance.fromPhoto && { fromPhoto: true }),
+      }
       if (!lies(instance.rotation)) return bounds
       // Its underside, corner after corner: x and y are bits 0 and 1 of `boxCorners`' order.
       const footprint = [0, 1, 3, 2].map((index): Vec2 => [

@@ -4,6 +4,7 @@ import {
   isBedKind,
   isLocked,
   namedFixtures,
+  placedByHand,
 } from "@/domain/fixtures/definitions"
 import type { FixtureInstance } from "@/domain/fixtures/definitions"
 import { boxMountPoints } from "@/domain/fixtures/mount-points"
@@ -135,7 +136,10 @@ export function moveSetupItem(
         ...setup,
         fixtures: setup.fixtures.map((instance) =>
           instance.id === ref.id
-            ? { ...instance, position: shifted(instance.position, delta) }
+            ? placedByHand({
+                ...instance,
+                position: shifted(instance.position, delta),
+              })
             : instance
         ),
       })

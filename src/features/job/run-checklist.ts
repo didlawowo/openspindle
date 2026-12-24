@@ -1,5 +1,9 @@
 import { formatMillimetres } from "@/domain/geometry/millimetres"
-import { PLACEMENT_MARGIN, STOCK } from "@/domain/probing/tasks/origin/reach"
+import {
+  PHOTO_MARGIN,
+  PLACEMENT_MARGIN,
+  STOCK,
+} from "@/domain/probing/tasks/origin/reach"
 import type {
   OperationReach,
   ReachHazard,
@@ -269,6 +273,30 @@ export function reachProblem(
         return t("check.probeLandsOnHits", { ...values, name })
       return t("check.probeLandsOnNear", { ...values, name })
     }
+    case "sweeps": {
+      const name = pieceName(hazard.name, t)
+      if (hazard.blocking)
+        return t("check.probeSweepsHits", { ...values, name })
+      return t("check.probeSweepsNear", { ...values, name })
+    }
+    case "travels-into": {
+      const name = pieceName(hazard.name, t)
+      if (hazard.blocking)
+        return t("check.probeTravelsHits", { ...values, name })
+      return t("check.probeTravelsNear", { ...values, name })
+    }
+    case "near-photo":
+      return t("check.probeNearPhoto", {
+        ...values,
+        name: hazard.name,
+        margin: PHOTO_MARGIN,
+      })
+    case "start-over-cutout":
+      if (hazard.blocking) return t("check.probeStartCutoutHits", values)
+      return t("check.probeStartCutoutNear", values)
+    case "side-cut-out":
+      if (hazard.blocking) return t("check.probeSideCutoutHits", values)
+      return t("check.probeSideCutoutNear", values)
     case "out-of-travel":
       return t("check.probeOutOfTravel", values)
   }

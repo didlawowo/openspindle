@@ -220,6 +220,24 @@ export const frJob: UiResources["job"] = {
       "{{operation}} : la sonde descend sur {{name}}. Déplacez le départ, ou écartez les pièces.",
     probeLandsOnNear:
       "{{operation}} : la sonde descend à moins de {{margin}} mm de {{name}}, et pourrait s'y poser si cette pièce n'est pas tout à fait là où la vue 3D la place. Déplacez le départ, ou écartez les pièces.",
+    probeSweepsHits:
+      "{{operation}} : en revenant vers le bord de {{piece}}, la sonde heurte {{name}}. Déplacez le départ le long du bord, ou déplacez {{name}}.",
+    probeSweepsNear:
+      "{{operation}} : en revenant vers le bord de {{piece}}, la sonde passe à moins de {{margin}} mm de {{name}}, et pourrait la heurter si cette pièce n'est pas tout à fait là où la vue 3D la place. Déplacez le départ le long du bord, ou déplacez {{name}}.",
+    probeTravelsHits:
+      "{{operation}} : à la hauteur Z du départ, la sonde heurte {{name}} en se déplaçant. Montez Z au-dessus, ou laissez Z vide pour vous déplacer à la hauteur de dégagement.",
+    probeTravelsNear:
+      "{{operation}} : à la hauteur Z du départ, la sonde passe à moins de {{margin}} mm de {{name}}, qui est plus haut. Montez Z au-dessus, ou laissez Z vide pour vous déplacer à la hauteur de dégagement.",
+    probeNearPhoto:
+      "{{operation}} : la sonde passe à moins de {{margin}} mm de {{name}}, dont la position a été lue sur la photo du plateau. Donnez sa position exacte, ou verrouillez cette pièce une fois vérifiée, ou déplacez le départ.",
+    probeStartCutoutHits:
+      "{{operation}} : la sonde part au-dessus d'une découpe de la matière, et sa première touche ne trouvera rien. Pointez le départ sur la matière.",
+    probeStartCutoutNear:
+      "{{operation}} : la sonde part à moins de {{margin}} mm d'une découpe de la matière, et pourrait manquer son dessus. Pointez le départ plus loin d'elle.",
+    probeSideCutoutHits:
+      "{{operation}} : une découpe retire le bord de la matière là où la sonde doit le toucher. Déplacez le départ le long du bord, ou palpez un autre coin.",
+    probeSideCutoutNear:
+      "{{operation}} : la sonde doit toucher le bord de la matière à moins de {{margin}} mm d'une découpe, et pourrait le manquer. Déplacez le départ le long du bord, ou palpez un autre coin.",
     probeOutOfTravel:
       "{{operation}} : la sonde descend hors de la zone de travail de la machine. Palpez un autre coin, ou déplacez la matière.",
     tools: "Outils assignés",

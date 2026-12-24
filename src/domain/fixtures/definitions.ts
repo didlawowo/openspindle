@@ -122,6 +122,8 @@ export const FixtureInstanceSchema = z.object({
   relativeTo: EntityIdSchema.nullable().optional(),
   /** A locked fixture keeps its position and rotation until it is unlocked (`isLocked`). */
   locked: z.boolean().optional(),
+  /** Placed from the bed's photo, roughly, and not placed or locked by hand since. */
+  fromPhoto: z.boolean().optional(),
 })
 export type FixtureInstance = z.infer<typeof FixtureInstanceSchema>
 
@@ -435,6 +437,12 @@ export function withInstanceOrigin<TInstance extends FixtureInstance>(
     position: placedPoint(instance, point),
   }
 }
+
+/** A fixture whose place the user has set or confirmed: it is no longer the photo's. */
+export const placedByHand = <TInstance extends FixtureInstance>(
+  instance: TInstance
+): TInstance =>
+  instance.fromPhoto ? { ...instance, fromPhoto: false } : instance
 
 /** Beds carry the stock; a plate uses at most one. */
 export const isBedKind = (kind: FixtureKind) =>

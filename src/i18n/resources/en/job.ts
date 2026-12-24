@@ -223,7 +223,7 @@ export const enJob = {
     probeTravelsNear:
       "{{operation}}: at the start's Z, the probe travels less than {{margin}} mm from {{name}}, which stands higher. Raise Z above it, or leave Z empty to travel at the clearance.",
     probeNearPhoto:
-      "{{operation}}: the probe goes less than {{margin}} mm from {{name}}, whose place was read off the bed's photo. Set its exact place, or lock it once checked, or move the start.",
+      "{{operation}}: the probe goes less than {{margin}} mm from {{name}}, whose place was read off the bed's photo. Check its place on the bed, correct it if needed and lock it, or move the start.",
     probeStartCutoutHits:
       "{{operation}}: the probe starts over a cut-out of the stock, so its first touch finds no material. Pick the start on the material.",
     probeStartCutoutNear:

@@ -229,7 +229,7 @@ export const frJob: UiResources["job"] = {
     probeTravelsNear:
       "{{operation}} : à la hauteur Z du départ, la sonde passe à moins de {{margin}} mm de {{name}}, qui est plus haut. Montez Z au-dessus, ou laissez Z vide pour vous déplacer à la hauteur de dégagement.",
     probeNearPhoto:
-      "{{operation}} : la sonde passe à moins de {{margin}} mm de {{name}}, dont la position a été lue sur la photo du plateau. Donnez sa position exacte, ou verrouillez cette pièce une fois vérifiée, ou déplacez le départ.",
+      "{{operation}} : la sonde passe à moins de {{margin}} mm de {{name}}, dont la position a été lue sur la photo du plateau. Vérifiez sa position sur le plateau, corrigez-la au besoin puis verrouillez cette pièce, ou déplacez le départ.",
     probeStartCutoutHits:
       "{{operation}} : la sonde part au-dessus d'une découpe de la matière, et sa première touche ne trouvera rien. Pointez le départ sur la matière.",
     probeStartCutoutNear:

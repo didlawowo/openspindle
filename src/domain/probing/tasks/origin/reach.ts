@@ -1,11 +1,17 @@
 import { machineToBed } from "../../../anchors/stored-anchors"
 import { kitForPlate } from "../../../fixtures/catalog"
-import { fixtureSolids, holds, solidOutline } from "../../../fixtures/solids"
+import {
+  fixtureSolids,
+  holds,
+  restingOn,
+  solidOutline,
+} from "../../../fixtures/solids"
 import type { Solid } from "../../../fixtures/solids"
 import { gapBetween } from "../../../geometry/convex"
 import type { Vec2 } from "../../../geometry/frame"
+import { EPSILON } from "../../../geometry/millimetres"
 import { rectAt } from "../../../geometry/rect"
-import { stockBox } from "../../../plate/bed-conflicts"
+import { plateStockShape, stockBox } from "../../../plate/bed-conflicts"
 import { plateLabel } from "../../../plate/plate"
 import type { Plate } from "../../../plate/plate"
 import type { Point3 } from "../../../primitives"
@@ -23,10 +29,16 @@ export const PLACEMENT_MARGIN = 10
 
 /**
  * How far off the bed's photo may put a clamp, mm: one cut off by the photo's edge was placed
- * 11 mm along its slot from where it was, and its angle is only told to 5°. Until its place is set
- * or confirmed by hand, the probe keeps this much more than the ball's radius away from it.
+ * 11 mm along its slot from where it was, and its angle is only told to 5°. Until it is locked,
+ * which says its place was checked, the probe keeps this much more than the ball's radius away from it.
  */
 export const PHOTO_MARGIN = 15
+
+/**
+ * How far below the probe another piece's top must be to be passed over, mm: a typed thickness
+ * is a few tenths off, and so is what a piece rests on.
+ */
+const HEIGHT_MARGIN = 1
 
 /** The plate's own stock's name among the pieces: messages call it the stock, in their language. */
 // Stryker disable next-line StringLiteral -- a sentinel: every reader compares with STOCK itself
@@ -99,18 +111,19 @@ function sideOf(start: Vec2, descent: Vec2, box: Solid, axis: 0 | 1): Vec2 {
 
 /**
  * The first of the other solids the probe meets on a stretch of the bed with its ball's underside
- * at `z`, or else comes close to: another plate's (`elsewhere`) blocks within the margin, as its
+ * at `z`, or else comes close to, of those whose top is above `floor`: another plate's (`elsewhere`) blocks within the margin, as its
  * place is as uncertain as the piece's, and so does one the photo placed, within the photo's.
  */
 function obstacle(
   kind: "lands-on" | "sweeps" | "travels-into",
   path: readonly Vec2[],
   z: number,
+  floor: number,
   radius: number,
   others: readonly Solid[],
   elsewhere: readonly Solid[]
 ): ReachHazard | undefined {
-  const taller = (solid: Solid) => solid.max[2] > z
+  const taller = (solid: Solid) => solid.max[2] > floor
   const [own, foreign] = [others.filter(taller), elsewhere.filter(taller)]
   const [x, y] = path[0]
   const at: Point3 = [x, y, z]
@@ -143,7 +156,7 @@ function inset(start: Vec2, descent: Vec2, box: Solid, axis: 0 | 1): number {
 /**
  * What in an Outside corner's run over `piece` could hit something: its start off the piece's top
  * or near a side it probes, which the first touch could miss; a descent on or near the piece's
- * side; a descent through the piece's underside; a descent, the search back to the side or the
+ * side; a descent through the piece's underside; the first touch, a descent, the search back to the side or the
  * travel on or near another solid whose top is above the probe there (`obstacle`).
  */
 export function cornerHazards(
@@ -164,8 +177,27 @@ export function cornerHazards(
     hazards.push({ kind: "start-off", blocking: true, at: top })
   else if (insets.some((each) => each < PLACEMENT_MARGIN))
     hazards.push({ kind: "start-off", blocking: false, at: top })
+  if (piece.fromPhoto)
+    hazards.push({
+      kind: "near-photo",
+      blocking: true,
+      at: top,
+      name: piece.name,
+    })
   // The rest of a fixture the corner is on is the piece as well.
   const apart = others.filter(({ name }) => name !== piece.name)
+  // The first touch meets what is as high as the piece; what it rests on is under any search.
+  const touched = obstacle(
+    "lands-on",
+    [run.start],
+    piece.max[2],
+    piece.max[2] - EPSILON,
+    radius,
+    apart,
+    elsewhere
+  )
+  if (touched) hazards.push(touched)
+  const below = Math.max(z - HEIGHT_MARGIN, piece.min[2])
   for (const axis of [0, 1] as const) {
     const descent = run.descents[axis]
     const at: Point3 = [descent[0], descent[1], z]
@@ -189,6 +221,7 @@ export function cornerHazards(
       "lands-on",
       [descent],
       z,
+      below,
       radius,
       others,
       elsewhere
@@ -197,6 +230,7 @@ export function cornerHazards(
       "sweeps",
       [descent, side],
       z,
+      below,
       radius,
       apart,
       elsewhere
@@ -221,6 +255,7 @@ export function cornerHazards(
       "travels-into",
       path,
       run.travel,
+      run.travel - HEIGHT_MARGIN,
       radius,
       apart,
       elsewhere
@@ -337,14 +372,22 @@ export function plateReach(
       },
     ]
   })
-  const elsewhere = plates.flatMap((other, index): Solid[] => {
-    if (other.id === plate.id) return []
-    const box = stockBox(other)
-    return [
-      ...(box ? [{ name: plateLabel(other, index), ...box }] : []),
-      ...fixtureSolids(other.setup.fixtures),
-    ]
+  const foreign = plates.flatMap((other, index): Solid[] => {
+    const shape = other.id === plate.id ? null : plateStockShape(other)
+    if (!shape) return []
+    const name = plateLabel(other, index)
+    return (shape.parts ?? [shape]).map(({ min, max }) => ({ name, min, max }))
   })
+  const shape = plateStockShape(plate)
+  const stocks = [...foreign, ...(shape ? (shape.parts ?? [shape]) : [])]
+  const elsewhere = [
+    ...foreign,
+    ...plates.flatMap((other) =>
+      other.id === plate.id
+        ? []
+        : restingOn(fixtureSolids(other.setup.fixtures), stocks)
+    ),
+  ]
   const travel: BedTravel = {
     origin: kit.workAreaOrigin,
     size: [kit.workArea[0], kit.workArea[1]],
@@ -379,7 +422,9 @@ export function plateReach(
       ball,
       travel: placementHeight(source.params.placement),
     }
-    const others = pieces.filter((solid) => solid !== piece)
+    const rest = pieces.filter((solid) => solid !== piece)
+    // On a fixture, heights are its own as placed; on the stock, the fixtures over it rest on it.
+    const others = piece.name === STOCK ? restingOn(rest, stocks) : rest
     const hazards = [
       ...cornerHazards(run, piece, others, elsewhere),
       ...(piece.name === STOCK ? cutoutHazards(run, piece, cutouts) : []),

@@ -1,7 +1,6 @@
 import {
   FIXTURE_LIMIT,
   isBedKind,
-  placedByHand,
   isLocked,
   namedFixtures,
   withInstanceOrigin,
@@ -140,8 +139,7 @@ export function updateFixture(
     if (samePlacement(instance, next)) return ok(instance)
     if (isLocked(instance))
       return fail(`${name} is locked. Unlock it to move it.`)
-    const moved = placement.position ?? placement.rotation
-    return ok(moved ? placedByHand(next) : next)
+    return ok(next)
   })
 }
 
@@ -155,7 +153,12 @@ export function lockFixture(
     if (locked && isBedKind(instance.definition.kind))
       return fail(`${name} is a bed: beds stay in place without a lock.`)
     if ((instance.locked === true) === locked) return ok(instance)
-    return ok({ ...(locked ? placedByHand(instance) : instance), locked })
+    // Locking a clamp the photo placed says its place was checked.
+    return ok({
+      ...instance,
+      locked,
+      ...(locked && instance.fromPhoto && { fromPhoto: false }),
+    })
   })
 }
 

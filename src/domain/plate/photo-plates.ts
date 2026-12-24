@@ -1,6 +1,7 @@
 import { kitForSetup } from "../fixtures/catalog"
 import { stockPlace } from "../fixtures/bed-objects"
 import type { PlanePoint } from "../fixtures/bed-photo"
+import { heldStock } from "../fixtures/bed-pieces"
 import type { BedFindings, BedPiece } from "../fixtures/bed-pieces"
 import { stockSupportHeight } from "../fixtures/definitions"
 import type { FixtureInstance } from "../fixtures/definitions"
@@ -53,13 +54,19 @@ const SAME_CLAMP = 10
  */
 export function photoPlace(
   { stock, stockAnchor }: PlateSetup,
-  { camera, photos, view, objects }: BedFindings
+  { camera, photos, view, objects, clamps }: BedFindings
 ): PlanePoint | null {
   if (!stock) return null
   // The photo shows the bed's plane, Z 0: the stock's top is its height above what it lies on.
   const { width, depth } = stock
   const height = stockAnchor[2] + stock.height
-  return stockPlace(camera, photos, view, objects, { width, depth, height })
+  const others = objects.filter(({ kind }) => kind !== "stock")
+  const { whole } = heldStock(objects, clamps, view)
+  return stockPlace(camera, photos, view, [...whole, ...others], {
+    width,
+    depth,
+    height,
+  })
 }
 
 /**

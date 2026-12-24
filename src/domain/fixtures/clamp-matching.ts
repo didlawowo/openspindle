@@ -141,6 +141,32 @@ function similarity(
   )
 }
 
+/** The share of two footprints' sides within which they overlap: less is their places' error. */
+const OVERLAP = 0.7
+
+/** Whether two footprints lie over each other, which two clamps on a bed cannot. */
+function overlaps(a: ClampMatch, b: ClampMatch) {
+  const [dx, dy] = [b.x - a.x, b.y - a.y]
+  const reach = (
+    { cos, sin, length, width }: ClampMatch,
+    x: number,
+    y: number
+  ) =>
+    (Math.abs(cos * x + sin * y) * length +
+      Math.abs(cos * y - sin * x) * width) /
+    2
+  // Two rectangles are apart when a line along a side of either has them on its two sides.
+  return [a, b].every(({ cos, sin }) =>
+    [
+      [cos, sin],
+      [-sin, cos],
+    ].every(
+      ([x, y]) =>
+        Math.abs(dx * x + dy * y) < (reach(a, x, y) + reach(b, x, y)) * OVERLAP
+    )
+  )
+}
+
 /** Search the photo independently of connected components: a clamp may disappear
  * into metal of the same colour, or be split into several disconnected patches. */
 export function clampMatches(
@@ -223,7 +249,7 @@ export function clampMatches(
         Math.abs(dy * m.cos - dx * m.sin) < m.width * 0.8
       )
     })
-    if (!repeated) kept.push(match)
+    if (!repeated && !kept.some((m) => overlaps(match, m))) kept.push(match)
   }
   return kept
 }

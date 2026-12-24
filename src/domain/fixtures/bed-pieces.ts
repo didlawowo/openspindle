@@ -152,12 +152,53 @@ function isCropped({ cells }: BedObject, { mosaic }: BedView) {
 }
 
 /**
+ * The pieces of stock among `objects` as the clamps hold them, in their order: `stock` without
+ * the clamps' footprints, as a clamp may look like the piece it holds, and `whole` with what a
+ * clamp or another piece hides within its reach. Hidden is not missing: a rectangle's edge is
+ * moved in where little of it is filled, which a clamp over it, more so one lying askew, would do.
+ */
+export function heldStock(
+  objects: readonly BedObject[],
+  clamps: readonly ClampMatch[],
+  view: BedView
+): { readonly stock: BedObject[]; readonly whole: BedObject[] } {
+  const { mosaic, cell: size } = view
+  const { columns } = mosaic
+  const clamped = clampFootprints(mosaic, clamps, size)
+  const stock = objects.filter(isStock).map((object): BedObject => {
+    if (!clamps.length) return object
+    const mask = new Uint8Array(clamped.length)
+    for (const cell of object.cells) mask[cell] = clamped[cell] ? 0 : 1
+    const kept = opened(mask, mosaic, CLAMP_RIM / size)
+    const cells = object.cells.filter((cell) => kept[cell])
+    return cells.length ? { ...object, cells } : object
+  })
+  const hiding = Uint8Array.from(clamped, (on) => (on ? 1 : 0))
+  for (const { cells } of stock) for (const cell of cells) hiding[cell] = 1
+  const whole = stock.map((object): BedObject => {
+    const cells = new Set(object.cells)
+    let [left, right, top, bottom] = [Infinity, 0, Infinity, 0]
+    for (const cell of object.cells) {
+      left = Math.min(left, cell % columns)
+      right = Math.max(right, cell % columns)
+      top = Math.min(top, Math.floor(cell / columns))
+      bottom = Math.max(bottom, Math.floor(cell / columns))
+    }
+    for (let row = top; row <= bottom; row++)
+      for (let column = left; column <= right; column++)
+        if (hiding[row * columns + column]) cells.add(row * columns + column)
+    return { ...object, cells: Uint32Array.from(cells) }
+  })
+  return { stock, whole }
+}
+
+/**
  * The pieces of stock found on the bed, in their order among its objects. `tops` is how high
  * each one's top stands above the bed's plane: the photo shows a top farther from the camera
  * than it is, so a piece's place and size follow from it. Lengths are rounded to the view's
  * cells, as finer ones would not be the photo's. Where two pieces' rectangles share a place, the
- * one that shows least there has a cut-out for the other. A clamp may look like the piece it
- * holds, so the clamps' footprints are left out of the pieces.
+ * one that shows least there has a cut-out for the other. What clamps hide is
+ * told by `heldStock`.
  */
 export function bedPieces(
   { camera, photos, view, objects, openings, clamps }: BedFindings,
@@ -172,16 +213,8 @@ export function bedPieces(
     const max: PlanePoint = [round(x + alongX / 2), round(y + alongY / 2)]
     return { min, max, square }
   }
-  const clamped = clampFootprints(view.mosaic, clamps, view.cell)
-  const stock = objects.filter(isStock).map((object): BedObject => {
-    if (!clamps.length) return object
-    const mask = new Uint8Array(clamped.length)
-    for (const cell of object.cells) mask[cell] = clamped[cell] ? 0 : 1
-    const kept = opened(mask, view.mosaic, CLAMP_RIM / view.cell)
-    const cells = object.cells.filter((cell) => kept[cell])
-    return cells.length ? { ...object, cells } : object
-  })
-  const boxes = stock.map((object, index) => boxOf(object, tops[index] ?? 0))
+  const { stock, whole } = heldStock(objects, clamps, view)
+  const boxes = whole.map((object, index) => boxOf(object, tops[index] ?? 0))
   /** How many of a piece's cells the photos show in a box. */
   const shown = ({ cells }: BedObject, { min, max }: Box) =>
     cells.reduce((count, cell) => {

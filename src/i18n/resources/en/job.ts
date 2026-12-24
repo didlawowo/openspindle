@@ -214,6 +214,26 @@ export const enJob = {
       "{{operation}}: the probe comes down on {{name}}. Move the start, or the pieces apart.",
     probeLandsOnNear:
       "{{operation}}: the probe comes down less than {{margin}} mm from {{name}}, and could land on it if it is not quite where the 3D view has it. Move the start, or the pieces apart.",
+    probeSweepsHits:
+      "{{operation}}: on its way back to {{piece}}'s side, the probe runs into {{name}}. Move the start along the side, or move {{name}}.",
+    probeSweepsNear:
+      "{{operation}}: on its way back to {{piece}}'s side, the probe passes less than {{margin}} mm from {{name}}, and could run into it if it is not quite where the 3D view has it. Move the start along the side, or move {{name}}.",
+    probeTravelsHits:
+      "{{operation}}: the probe travels into {{name}} at the start's Z. Raise Z above it, or leave Z empty to travel at the clearance.",
+    probeTravelsNear:
+      "{{operation}}: at the start's Z, the probe travels less than {{margin}} mm from {{name}}, which stands higher. Raise Z above it, or leave Z empty to travel at the clearance.",
+    probeNearPhoto:
+      "{{operation}}: the probe goes less than {{margin}} mm from {{name}}, whose place was read off the bed's photo. Check its place on the bed, correct it if needed and lock it, or move the start.",
+    probeStartTooLow:
+      "{{operation}}: the start's Z brings the probe down into {{piece}}, whose top is at Z {{top}}. Set Z at least 1 mm above it, or leave Z empty to search down from the clearance.",
+    probeStartCutoutHits:
+      "{{operation}}: the probe starts over a cut-out of the stock, so its first touch finds no material. Pick the start on the material.",
+    probeStartCutoutNear:
+      "{{operation}}: the probe starts less than {{margin}} mm from a cut-out of the stock, and could miss its top. Pick the start further from it.",
+    probeSideCutoutHits:
+      "{{operation}}: a cut-out takes the stock's side away where the probe is to touch it. Move the start along the side, or probe another corner.",
+    probeSideCutoutNear:
+      "{{operation}}: the probe is to touch the stock's side less than {{margin}} mm from a cut-out, and could miss it. Move the start along the side, or probe another corner.",
     probeOutOfTravel:
       "{{operation}}: the probe comes down beyond the machine's working area. Probe another corner, or move the stock.",
     tools: "Tools assigned",

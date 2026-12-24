@@ -311,6 +311,7 @@ export function bedClamps(
         match,
         fixture: {
           ...fixtureInstance(definition),
+          fromPhoto: true,
           position: [
             round(originX),
             round(originY),

@@ -122,6 +122,8 @@ export const FixtureInstanceSchema = z.object({
   relativeTo: EntityIdSchema.nullable().optional(),
   /** A locked fixture keeps its position and rotation until it is unlocked (`isLocked`). */
   locked: z.boolean().optional(),
+  /** Placed from the bed's photo, roughly, and not locked since, which says it was checked. */
+  fromPhoto: z.boolean().optional(),
 })
 export type FixtureInstance = z.infer<typeof FixtureInstanceSchema>
 

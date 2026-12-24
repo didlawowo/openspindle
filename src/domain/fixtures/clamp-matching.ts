@@ -1,3 +1,6 @@
+import { gapBetween } from "../geometry/convex"
+import type { Vec2 } from "../geometry/frame"
+import { rectCorners } from "../geometry/rect"
 import type { BedPicture } from "./bed-photo"
 import type { FixtureKit } from "./fixture-kit"
 
@@ -144,28 +147,20 @@ function similarity(
 /** The share of two footprints' sides within which they overlap: less is their places' error. */
 const OVERLAP = 0.7
 
-/** Whether two footprints lie over each other, which two clamps on a bed cannot. */
-function overlaps(a: ClampMatch, b: ClampMatch) {
-  const [dx, dy] = [b.x - a.x, b.y - a.y]
-  const reach = (
-    { cos, sin, length, width }: ClampMatch,
-    x: number,
-    y: number
-  ) =>
-    (Math.abs(cos * x + sin * y) * length +
-      Math.abs(cos * y - sin * x) * width) /
-    2
-  // Two rectangles are apart when a line along a side of either has them on its two sides.
-  return [a, b].every(({ cos, sin }) =>
-    [
-      [cos, sin],
-      [-sin, cos],
-    ].every(
-      ([x, y]) =>
-        Math.abs(dx * x + dy * y) < (reach(a, x, y) + reach(b, x, y)) * OVERLAP
-    )
-  )
+/** A footprint's corners in the picture, its sides scaled by `share`. */
+function footprintCorners(match: ClampMatch, share: number): Vec2[] {
+  const { x, y, cos, sin } = match
+  const u = (match.length * share) / 2
+  const v = (match.width * share) / 2
+  return rectCorners({ min: [-u, -v], max: [u, v] }).map(([along, across]) => [
+    x + along * cos - across * sin,
+    y + along * sin + across * cos,
+  ])
 }
+
+/** Whether two footprints lie over each other, which two clamps on a bed cannot. */
+const overlaps = (a: ClampMatch, b: ClampMatch) =>
+  gapBetween(footprintCorners(a, OVERLAP), footprintCorners(b, OVERLAP)) < 0
 
 /** Search the photo independently of connected components: a clamp may disappear
  * into metal of the same colour, or be split into several disconnected patches. */

@@ -187,7 +187,11 @@ describe("cornerHazards", () => {
       "lands-on",
     ])
     expect(cornerHazards(run(), stock, [clamp(-6, 3.5)], [])).toEqual([])
-    expect(cornerHazards(run(), stock, [clamp(5, 3)], [])).toEqual([])
+    // Level with the ball it is met: its top must be 1 mm lower to be clear.
+    expect(kinds(cornerHazards(run(), stock, [clamp(5, 3)], []))).toEqual([
+      "lands-on!",
+    ])
+    expect(cornerHazards(run(), stock, [clamp(5, 2)], [])).toEqual([])
   })
 
   test("another plate's piece blocks within the margin, as its place is as uncertain", () => {

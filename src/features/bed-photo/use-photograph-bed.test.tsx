@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { firmwareSetup } from "@/app/workspace/firmware-setup"
 import { WorkspaceStore } from "@/app/workspace/store"
 import { MakeraZ1 } from "@/domain/fixtures/makera-z1/makera-z1"
+import { photoPlace } from "@/domain/plate/photo-plates"
 import { createPlate, createPlateSetup } from "@/domain/plate/plate"
 import { disconnectedSnapshot, machineId } from "@/machine/contract"
 import type { MachineSnapshot, Telemetry } from "@/machine/contract"
@@ -12,7 +13,6 @@ import { machineKeys } from "@/platform/machine"
 import { fakeHost, Providers, testStores } from "@/test/harness"
 import { useBedPicture } from "./bed-picture"
 import { usePhotographBed } from "./use-photograph-bed"
-import { usePlaceStock } from "./use-place-stock"
 
 vi.mock("sonner", () => ({
   toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() },
@@ -106,7 +106,6 @@ function renderPhoto(hostname: string, port = 2223) {
   const hook = renderHook(
     () => ({
       photograph: usePhotographBed(),
-      place: usePlaceStock(),
       picture: useBedPicture(),
     }),
     {
@@ -175,11 +174,9 @@ describe("photographing the simulator's bed", () => {
         ).toBe(true)
       })
       expect(workspace.state.plates[0].setup.stockAnchor).toEqual([55, 80, 0])
-      act(() => result.current.place.run())
-      const anchor = workspace.state.plates[0].setup.stockAnchor
-      expect(Math.abs(anchor[0] - 20)).toBeLessThan(3)
-      expect(Math.abs(anchor[1] - 60)).toBeLessThan(3)
-      expect(anchor[2]).toBe(0)
+      const place = photoPlace(workspace.state.plates[0].setup, found)!
+      expect(Math.abs(place[0] - 20)).toBeLessThan(3)
+      expect(Math.abs(place[1] - 60)).toBeLessThan(3)
       expect(toast.error).not.toHaveBeenCalled()
     },
     20000

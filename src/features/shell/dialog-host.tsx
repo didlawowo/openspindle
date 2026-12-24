@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next"
+import { BedPiecesDialog } from "@/features/bed-photo/bed-pieces-dialog"
 import { DevicePicker } from "@/features/device/device-picker"
 import { DeviceConfigurationDialog } from "@/features/device/device-configuration"
 import { FusionSource } from "@/features/fusion360/fusion-source"
@@ -88,6 +89,8 @@ function OpenDialog({ dialog }: { dialog: WorkspaceDialog }) {
       return <AddOperationDialog preset={dialog.preset} onClose={closeDialog} />
     case "probing":
       return <ProbingPicker onClose={closeDialog} />
+    case "bed-pieces":
+      return <BedPiecesDialog onClose={closeDialog} />
     case "new-project":
       return <NewProjectDialog />
     case "open-project":

@@ -25,6 +25,8 @@ import type {
 import type { BedArea, BedPhoto, BedPicture } from "@/domain/fixtures/bed-photo"
 import type { FixtureKit } from "@/domain/fixtures/fixture-kit"
 import { clampMatches } from "@/domain/fixtures/clamp-matching"
+import type { ClampMatch } from "@/domain/fixtures/clamp-matching"
+import { pieceOpenings } from "@/domain/fixtures/bed-pieces"
 import { kitForPlate } from "@/domain/fixtures/catalog"
 import type { Point3 } from "@/domain/primitives"
 import { isSimulator, machineId } from "@/machine/contract"
@@ -177,6 +179,8 @@ export function usePhotographBed() {
       const view: BedView = { mosaic, area, cell: CELL }
       // The photo is worth keeping even when nothing can be told from it.
       let objects: readonly BedObject[] = []
+      let openings: readonly (readonly BedObject[])[] = []
+      let clamps: readonly ClampMatch[] = []
       let recognition: BedPicture | null = null
       const surface = stockSurface(plate.setup.stock, plate.setup.stockAnchor)
       const pixels = mosaicPixels(mosaic, pictures, surface)
@@ -196,7 +200,8 @@ export function usePhotographBed() {
           rows: mosaic.rows,
           pixels: surface ? mosaicPixels(mosaic, pictures) : pixels,
         }
-        const clamps = clampMatches(plane, kit, CELL)
+        clamps = clampMatches(plane, kit, CELL)
+        openings = pieceOpenings(plane, objects, clamps, CELL)
         if (objects.length || clamps.length)
           recognition = recognitionPicture(
             { ...plane, pixels: recognitionPixels(mosaic, pictures) },
@@ -220,6 +225,8 @@ export function usePhotographBed() {
           photos: taken,
           view,
           objects,
+          openings,
+          clamps,
         },
         recognition
       )

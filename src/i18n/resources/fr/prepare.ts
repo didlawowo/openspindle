@@ -18,6 +18,9 @@ export const frPrepare: UiResources["prepare"] = {
     placeStock: "Poser la matière là où la photo la montre",
     placeStockDescription:
       "Déplace la matière de la plaque sélectionnée, avec son tracé, sur la pièce de sa taille dans la photo du plateau.",
+    addPieces: "Ajouter les pièces de la photo",
+    addPiecesDescription:
+      "Crée une plaque par pièce de matière de la photo du plateau, avec ses ouvertures et les brides, une fois que vous les avez vérifiées.",
     checkDesignRules: "Vérifier les règles de conception",
     checkDesignRulesDescription:
       "Vérifie le programme de la plaque sélectionnée selon les règles de conception du projet, et liste ce qui les enfreint.",
@@ -43,6 +46,27 @@ export const frPrepare: UiResources["prepare"] = {
     failed: "Le plateau n’a pas pu être photographié.",
     stopped: "Photos arrêtées ; le plateau reste où il est.",
     done: "La photo du plateau est dessinée sur le plateau.",
+  },
+  bedPieces: {
+    title: "Pièces sur la photo du plateau",
+    description:
+      "Les positions et les tailles sont lues sur la photo, à quelques millimètres près.",
+    piece: "Pièce {{number}}",
+    place: "{{size}} mm, à X {{x}} Y {{y}}",
+    thickness: "Épaisseur (mm)",
+    cutout: "Découpe {{size}} mm",
+    clamps: "Brides",
+    clamp: "{{name}}, à X {{x}} Y {{y}}",
+    askew: "De travers sur le plateau : redressez-la pour l’ajouter.",
+    cropped: "La photo s’arrête dessus : elle peut être plus grande.",
+    already: "Une plaque a déjà de la matière ici.",
+    add_one: "Ajouter {{count}} pièce",
+    add_other: "Ajouter {{count}} pièces",
+    failed: "Les pièces n’ont pas pu être ajoutées.",
+    noPlate: "Sélectionnez une plaque réglée pour cette machine.",
+    none: "La photo ne montre aucune pièce de matière.",
+    notice:
+      "La matière de cette plaque a été lue sur la photo du plateau. Vérifiez sa taille, ses découpes et ses montages, et palpez pour sa position exacte.",
   },
   sidebar: {
     connectDevice: "Connecter le périphérique",

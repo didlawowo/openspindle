@@ -80,6 +80,8 @@ const found: FoundOnBed = {
   photos: [],
   view,
   objects: [stockObject],
+  openings: [],
+  clamps: [],
 }
 
 function storeOf(plates: readonly Plate[]): WorkspaceStore {

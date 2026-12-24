@@ -15,6 +15,9 @@ export const enPrepare = {
     placeStock: "Set the stock where the photo shows it",
     placeStockDescription:
       "Moves the selected plate's stock, with the design on it, onto the piece of its size in the bed's photo.",
+    addPieces: "Add the pieces the photo shows",
+    addPiecesDescription:
+      "Makes a plate for each piece of stock in the bed's photo, with its openings and the clamps, once you have checked them.",
     checkDesignRules: "Check design rules",
     checkDesignRulesDescription:
       "Checks the selected plate's program against the project's design rules, and lists what breaks them.",
@@ -40,6 +43,27 @@ export const enPrepare = {
     failed: "The bed could not be photographed.",
     stopped: "Photographing stopped; the bed stays where it is.",
     done: "The bed's photo is drawn on the bed.",
+  },
+  bedPieces: {
+    title: "Pieces in the bed's photo",
+    description:
+      "Places and sizes are read off the photo, to within a few millimetres.",
+    piece: "Piece {{number}}",
+    place: "{{size}} mm, at X {{x}} Y {{y}}",
+    thickness: "Thickness (mm)",
+    cutout: "Cut out {{size}} mm",
+    clamps: "Clamps",
+    clamp: "{{name}}, at X {{x}} Y {{y}}",
+    askew: "Turned on the bed: set it square to add it.",
+    cropped: "The photo ends on it: it may be larger.",
+    already: "A plate already has stock here.",
+    add_one: "Add {{count}} piece",
+    add_other: "Add {{count}} pieces",
+    failed: "The pieces could not be added.",
+    noPlate: "Select a plate set up for this machine.",
+    none: "The photo shows no piece of stock.",
+    notice:
+      "This plate's stock was read off the bed's photo. Check its size, cut-outs and fixtures, and probe for its exact place.",
   },
   sidebar: {
     connectDevice: "Connect device",

@@ -45,6 +45,8 @@ export type WorkspaceDialog =
       /** Opens the PCB importer directly. */
       readonly preset?: "pcb"
     }
+  /** The pieces and clamps the bed's photo shows, chosen for new plates. */
+  | { readonly kind: "bed-pieces" }
   /** A probing operation from a strategy and a probe of the tool library that performs it. */
   | { readonly kind: "probing" }
   /** Starting a new project over unsaved changes: save them, discard them, or cancel. */

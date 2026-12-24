@@ -3,6 +3,8 @@ import type { FixtureKit } from "./fixture-kit"
 
 /** A possible slotted clamp in mosaic pixels. Its direction is ambiguous by half a turn. */
 export type ClampMatch = {
+  /** The kit's fixture it looks like. */
+  fixtureId: string
   x: number
   y: number
   cos: number
@@ -184,6 +186,7 @@ export function clampMatches(
       for (let y = 0; y < rows; y += step)
         for (let x = 0; x < columns; x += step) {
           const match = {
+            fixtureId: fixture.id,
             x,
             y,
             cos,
@@ -226,9 +229,9 @@ export function clampMatches(
 }
 
 /** Rasterize the full footprint, including the slot. These outlines are visual
- * hypotheses only and never become workspace fixtures or machine commands. */
+ * hypotheses only and never become machine commands. */
 export function clampFootprints(
-  { columns, rows }: BedPicture,
+  { columns, rows }: Pick<BedPicture, "columns" | "rows">,
   matches: readonly ClampMatch[],
   cellSize: number
 ) {

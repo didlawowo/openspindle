@@ -239,6 +239,19 @@ const SAME_SIZE = 0.25
 /** How far from the bed's axes, in degrees, a piece may lie and a block still be set on it. */
 const SQUARE = 3
 
+/** A rectangle's reach along the bed's X and Y, and whether it lies square to them (`SQUARE`). */
+export function boundingSides({ length, width, angle }: BedRectangle) {
+  const askew = Math.abs((((angle % 90) + 135) % 90) - 45)
+  const turn = (angle * Math.PI) / 180
+  const cos = Math.abs(Math.cos(turn))
+  const sin = Math.abs(Math.sin(turn))
+  return {
+    alongX: cos * length + sin * width,
+    alongY: sin * length + cos * width,
+    square: askew <= SQUARE,
+  }
+}
+
 /**
  * How near what else is found, in mm, a piece's end along Y is hidden by it: a fixture's cells
  * end `STOCK_EDGE` short of the stock it lies against.
@@ -310,21 +323,17 @@ export function stockPlace(
   let nearest = (stock.width + stock.depth) * SAME_SIZE
   for (const object of objects) {
     if (object.kind !== "stock") continue
-    const { centre, length, width, angle } = objectRectangle(
+    const rectangle = objectRectangle(
       camera,
       photos,
       view,
       object,
       stock.height
     )
+    const { centre } = rectangle
     // A block lies along the bed's axes: a piece turned on the bed is none it can be set on.
-    const askew = Math.abs((((angle % 90) + 135) % 90) - 45)
-    if (askew > SQUARE) continue
-    const turn = (angle * Math.PI) / 180
-    const alongX =
-      Math.abs(Math.cos(turn)) * length + Math.abs(Math.sin(turn)) * width
-    const alongY =
-      Math.abs(Math.sin(turn)) * length + Math.abs(Math.cos(turn)) * width
+    const { alongX, alongY, square } = boundingSides(rectangle)
+    if (!square) continue
     const apart =
       Math.abs(alongX - stock.width) + Math.abs(alongY - stock.depth)
     if (apart > nearest) continue
@@ -660,7 +669,7 @@ function dilated(mask: Uint8Array, grid: Grid, radius: number): Uint8Array {
 }
 
 /** The mask without what a disc of `radius` does not fit in. */
-const opened = (mask: Uint8Array, grid: Grid, radius: number) =>
+export const opened = (mask: Uint8Array, grid: Grid, radius: number) =>
   dilated(eroded(mask, grid, radius), grid, radius)
 
 /** The mask with the gaps a disc of `radius` does not fit in filled. */
@@ -696,7 +705,10 @@ function majority(mask: Uint8Array, grid: Grid, reach: number): Uint8Array {
 }
 
 /** The mask's cells gathered by touching sides, each group in the order the cells are met. */
-function components(mask: Uint8Array, { columns, rows }: Grid): Uint32Array[] {
+export function components(
+  mask: Uint8Array,
+  { columns, rows }: Grid
+): Uint32Array[] {
   const seen = new Uint8Array(mask.length)
   const groups: Uint32Array[] = []
   for (let start = 0; start < mask.length; start++) {

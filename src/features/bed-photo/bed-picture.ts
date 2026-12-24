@@ -1,16 +1,11 @@
 import { createAtom, useSelector } from "@tanstack/react-store"
-import type { BedObject, BedView } from "@/domain/fixtures/bed-objects"
-import type { BedPhoto, BedPicture } from "@/domain/fixtures/bed-photo"
-import type { MachineCamera } from "@/domain/fixtures/fixture-kit"
+import type { BedPicture } from "@/domain/fixtures/bed-photo"
+import type { BedFindings } from "@/domain/fixtures/bed-pieces"
 
 /** What the photos of a picture show lying on the bed, and what found it there. */
-export type FoundOnBed = {
+export type FoundOnBed = BedFindings & {
   /** The device whose bed was photographed, as plates name theirs (`PlateSetup.deviceId`). */
   readonly deviceId: string | null
-  readonly camera: MachineCamera
-  readonly photos: readonly BedPhoto[]
-  readonly view: BedView
-  readonly objects: readonly BedObject[]
 }
 
 type BedPictureState = {

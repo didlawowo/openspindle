@@ -153,7 +153,12 @@ export function lockFixture(
     if (locked && isBedKind(instance.definition.kind))
       return fail(`${name} is a bed: beds stay in place without a lock.`)
     if ((instance.locked === true) === locked) return ok(instance)
-    return ok({ ...instance, locked })
+    // Locking a clamp the photo placed says its place was checked.
+    return ok({
+      ...instance,
+      locked,
+      ...(locked && instance.fromPhoto && { fromPhoto: false }),
+    })
   })
 }
 

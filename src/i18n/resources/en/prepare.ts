@@ -48,9 +48,9 @@ export const enPrepare = {
     stopPhotographing: "Stop photographing",
     photographBedDescription:
       "Parks the spindle, moves the bed under the machine's camera and draws what it sees on the bed, from above.",
-    placeStock: "Set the stock where the photo shows it",
-    placeStockDescription:
-      "Moves the selected plate's stock, with the design on it, onto the piece of its size in the bed's photo.",
+    addPieces: "Stock from the photo",
+    addPiecesDescription:
+      "Checks the pieces and clamps found on the bed's photo, then makes plates of them or sets a plate's stock where they lie.",
     checkDesignRules: "Check design rules",
     checkDesignRulesDescription:
       "Checks the selected plate's program against the project's design rules, and lists what breaks them.",
@@ -61,12 +61,6 @@ export const enPrepare = {
   },
   bedPhoto: {
     placeNoPhoto: "Photograph the bed first.",
-    placeNoStock: "The selected plate has no stock to set.",
-    placeNotFound:
-      "The photo shows no piece the size of this stock lying square to the bed.",
-    placeFailed: "The stock could not be moved.",
-    placed:
-      "The stock is set on the piece the photo shows; check it against the photo, and probe for its exact place.",
     unavailable: "The machine cannot move the bed now.",
     otherDevice: "The plate is set up for another device.",
     noCamera: "This machine has no camera that photographs the bed.",
@@ -76,6 +70,39 @@ export const enPrepare = {
     failed: "The bed could not be photographed.",
     stopped: "Photographing stopped; the bed stays where it is.",
     done: "The bed's photo is drawn on the bed.",
+  },
+  bedPieces: {
+    title: "Stock on the bed's photo",
+    description:
+      "Places and sizes are read off the photo, to within a few millimetres.",
+    piece: "Piece {{number}}",
+    place: "{{size}} mm, at X {{x}} Y {{y}}",
+    thickness: "Thickness (mm)",
+    cutout: "{{name}} · Cut out {{size}} mm",
+    clamps: "Clamps",
+    askew: "Turned on the bed: set it square to use it.",
+    cropped: "The photo ends on it: it may be larger.",
+    already: "A plate's stock is already here.",
+    failed: "The pieces could not be applied.",
+    use: "Use as",
+    newPlate: "New plate",
+    moveStock: "Stock of {{plate}}",
+    clamp: "{{letter}} · {{name}}",
+    clampPlace: "X {{x}} Y {{y}}, {{angle}}°",
+    turn: "Turn 180°",
+    turnClamp: "Turn clamp {{letter}} by 180°",
+    takeOne: "Check at least one piece.",
+    giveThickness_one: "Type a valid thickness for piece {{pieces}}.",
+    giveThickness_other: "Type a valid thickness for pieces {{pieces}}.",
+    apply_one: "Apply {{count}} piece",
+    apply_other: "Apply {{count}} pieces",
+    done_one: "{{count}} piece is on the bed.",
+    done_other: "{{count}} pieces are on the bed.",
+    probeNext: "Probe each one for its exact place before machining.",
+    noPlate: "Select a plate set up for this machine.",
+    none: "The photo shows no piece of stock.",
+    notice:
+      "This plate's stock was read off the bed's photo. Check its size, cut-outs and fixtures, and probe for its exact place.",
   },
   sidebar: {
     connectDevice: "Connect device",

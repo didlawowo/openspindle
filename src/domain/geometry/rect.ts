@@ -32,6 +32,20 @@ export const rectSize = (rect: Rect): Vec2 => [
   rect.max[1] - rect.min[1],
 ]
 
+/** A rectangle's corners, in order around it. */
+export const rectCorners = ({
+  min,
+  max,
+}: {
+  readonly min: readonly number[]
+  readonly max: readonly number[]
+}): Vec2[] => [
+  [min[0], min[1]],
+  [max[0], min[1]],
+  [max[0], max[1]],
+  [min[0], max[1]],
+]
+
 /** A rectangle's middle. */
 export const rectCenter = <TFrame extends Frame>({
   min,

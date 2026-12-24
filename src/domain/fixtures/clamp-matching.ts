@@ -1,8 +1,13 @@
+import { gapBetween } from "../geometry/convex"
+import type { Vec2 } from "../geometry/frame"
+import { rectCorners } from "../geometry/rect"
 import type { BedPicture } from "./bed-photo"
 import type { FixtureKit } from "./fixture-kit"
 
 /** A possible slotted clamp in mosaic pixels. Its direction is ambiguous by half a turn. */
 export type ClampMatch = {
+  /** The kit's fixture it looks like. */
+  fixtureId: string
   x: number
   y: number
   cos: number
@@ -139,6 +144,24 @@ function similarity(
   )
 }
 
+/** The share of two footprints' sides within which they overlap: less is their places' error. */
+const OVERLAP = 0.7
+
+/** A footprint's corners in the picture, its sides scaled by `share`. */
+function footprintCorners(match: ClampMatch, share: number): Vec2[] {
+  const { x, y, cos, sin } = match
+  const u = (match.length * share) / 2
+  const v = (match.width * share) / 2
+  return rectCorners({ min: [-u, -v], max: [u, v] }).map(([along, across]) => [
+    x + along * cos - across * sin,
+    y + along * sin + across * cos,
+  ])
+}
+
+/** Whether two footprints lie over each other, which two clamps on a bed cannot. */
+const overlaps = (a: ClampMatch, b: ClampMatch) =>
+  gapBetween(footprintCorners(a, OVERLAP), footprintCorners(b, OVERLAP)) < 0
+
 /** Search the photo independently of connected components: a clamp may disappear
  * into metal of the same colour, or be split into several disconnected patches. */
 export function clampMatches(
@@ -184,6 +207,7 @@ export function clampMatches(
       for (let y = 0; y < rows; y += step)
         for (let x = 0; x < columns; x += step) {
           const match = {
+            fixtureId: fixture.id,
             x,
             y,
             cos,
@@ -220,15 +244,15 @@ export function clampMatches(
         Math.abs(dy * m.cos - dx * m.sin) < m.width * 0.8
       )
     })
-    if (!repeated) kept.push(match)
+    if (!repeated && !kept.some((m) => overlaps(match, m))) kept.push(match)
   }
   return kept
 }
 
 /** Rasterize the full footprint, including the slot. These outlines are visual
- * hypotheses only and never become workspace fixtures or machine commands. */
+ * hypotheses only and never become machine commands. */
 export function clampFootprints(
-  { columns, rows }: BedPicture,
+  { columns, rows }: Pick<BedPicture, "columns" | "rows">,
   matches: readonly ClampMatch[],
   cellSize: number
 ) {

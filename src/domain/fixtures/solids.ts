@@ -1,4 +1,7 @@
 import type { Vec2 } from "@/domain/geometry/frame"
+import { gapBetween } from "@/domain/geometry/convex"
+import { EPSILON } from "@/domain/geometry/millimetres"
+import { rectCorners } from "@/domain/geometry/rect"
 import type { Point3 } from "@/domain/primitives"
 import { fixtureModelSolids } from "./catalog"
 import {
@@ -20,7 +23,13 @@ export type Solid = {
    * its underside's corners, in order around it. A tilted box has none.
    */
   readonly footprint?: readonly Vec2[]
+  /** Whether its fixture is where the bed's photo showed it, roughly (`fromPhoto`). */
+  readonly fromPhoto?: boolean
 }
+
+/** A box's outline on the bed, turned as it truly stands: its corners in order. */
+export const solidOutline = (solid: Pick<Solid, "min" | "max" | "footprint">) =>
+  solid.footprint ?? rectCorners(solid)
 
 /**
  * Where a plate's enabled fixtures are solid on the bed, but for its bed, which carries the
@@ -35,7 +44,11 @@ export function fixtureSolids(fixtures: readonly FixtureInstance[]): Solid[] {
       const corners = boxCorners(box).map((corner) =>
         fixturePointOnBed(instance, corner)
       )
-      const bounds = { name, ...pointsBounds(corners) }
+      const bounds = {
+        name,
+        ...pointsBounds(corners),
+        ...(instance.fromPhoto && { fromPhoto: true }),
+      }
       if (!lies(instance.rotation)) return bounds
       // Its underside, corner after corner: x and y are bits 0 and 1 of `boxCorners`' order.
       const footprint = [0, 1, 3, 2].map((index): Vec2 => [
@@ -44,6 +57,31 @@ export function fixtureSolids(fixtures: readonly FixtureInstance[]): Solid[] {
       ])
       return { ...bounds, footprint }
     })
+  })
+}
+
+/**
+ * Fixtures' solids as they lie on the stock under them (`stocks`): the project keeps a clamp on
+ * the bed, where one reaching over a piece would be inside it, so each is raised, whole, until
+ * none of its boxes is inside a piece.
+ */
+export function restingOn(
+  solids: readonly Solid[],
+  stocks: readonly Pick<Solid, "min" | "max">[]
+): Solid[] {
+  const lifts = new Map<string, number>()
+  for (const solid of solids)
+    for (const stock of stocks) {
+      const over =
+        gapBetween(solidOutline(solid), solidOutline(stock)) < -EPSILON
+      const lift = stock.max[2] - solid.min[2]
+      if (over && lift > (lifts.get(solid.name) ?? 0))
+        lifts.set(solid.name, lift)
+    }
+  return solids.map((solid) => {
+    const lift = lifts.get(solid.name) ?? 0
+    const raised = ([x, y, z]: Point3): Point3 => [x, y, z + lift]
+    return { ...solid, min: raised(solid.min), max: raised(solid.max) }
   })
 }
 

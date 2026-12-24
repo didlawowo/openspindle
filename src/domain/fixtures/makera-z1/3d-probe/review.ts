@@ -10,9 +10,7 @@ import {
   plateReach,
   PLACEMENT_MARGIN,
 } from "../../../probing/tasks/origin/reach"
-import { fixtureSolids } from "../../solids"
-import { stockBox } from "../../../plate/bed-conflicts"
-import { cornerDescents, routineOf } from "./blocks"
+import { routineOf } from "./blocks"
 
 /** A supervised first cycle is deliberately narrower than normal Job.
  * Never advertise a mixed program, a free start or a photo-only origin. */
@@ -78,27 +76,8 @@ export function cornerPlan(
     bed[1] > stockAnchor[1] + stock.depth - margin
   )
     return null
-  // Conservative XY corridors. Human review still covers cable, vertical
-  // clearance, unmodelled fixtures and travel to and from the tool setter.
-  const obstacles = plates.flatMap((p) => {
-    const other = stockBox(p)
-    return [
-      ...fixtureSolids(p.setup.fixtures),
-      ...(other && p.id !== plate.id ? [other] : []),
-    ]
-  })
-  for (const end of cornerDescents(bed, corner, distance)) {
-    if (
-      obstacles.some((box) =>
-        [0, 1].every(
-          (i) =>
-            Math.min(bed[i], end[i]) - margin <= box.max[i] &&
-            Math.max(bed[i], end[i]) + margin >= box.min[i]
-        )
-      )
-    )
-      return null
-  }
+  // What the path could meet is `plateReach`'s, above. Human review still covers cable,
+  // unmodelled fixtures and travel to and from the tool setter.
   return {
     corner,
     distance,
